@@ -15,6 +15,7 @@ def main():
         "coach",
         "lookup",
         "worked",
+        "exam",
         "solve",
         "practice",
         "train",
@@ -25,16 +26,16 @@ def main():
         if cmd == "web":
             continue
         a.add_argument("--lang", choices=["ko", "en"], default="ko")
-        if cmd not in ("lookup", "history"):
+        if cmd not in ("lookup", "history", "exam"):
             a.add_argument("--level", choices=stem.LEVELS, default="beginner")
-        if cmd in ("deck", "study", "coach", "practice", "worked", "lookup"):
+        if cmd in ("deck", "study", "coach", "practice", "worked", "exam", "lookup"):
             a.add_argument("--count", type=int, default=6)
         if cmd == "deck":
             a.add_argument("--out", type=Path, required=True)
         elif cmd not in ("train", "coach"):
             a.add_argument("--out", type=Path)
             a.add_argument("--format", choices=["md", "pdf", "docx"], default="md")
-        if cmd in ("deck", "study", "coach", "worked", "lookup"):
+        if cmd in ("deck", "study", "coach", "worked", "exam", "lookup"):
             a.add_argument("file")
             a.add_argument("--pages", default="all")
         if cmd == "lookup":
@@ -105,6 +106,10 @@ def run(a):
         )
     elif a.command == "practice":
         docs = practice.exercise(a.model, a.level, a.lang, a.count)
+    elif a.command == "exam":
+        from .exam import report
+
+        docs = report(material.scope(material.read(a.file), a.pages), a.lang, a.count)
     elif a.command in ("lookup", "worked"):
         selected = material.scope(material.read(a.file), a.pages)
         docs = (

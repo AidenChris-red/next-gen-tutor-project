@@ -8,7 +8,7 @@ from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
 
-LIMIT = 10 * 1024 * 1024
+LIMIT = 16 * 1024 * 1024
 
 
 def read(path):
@@ -28,17 +28,22 @@ def parse(name, data):
     ):
         raise ValueError("파일명 또는 형식 오류 / invalid filename or format")
     if not 0 < len(data) <= LIMIT:
-        raise ValueError("빈 파일 또는 10 MiB 초과 / invalid size")
+        raise ValueError("빈 파일 또는 16 MiB 초과 / invalid size")
     try:
+        worker = (
+            Path(__file__).with_name("pdftext.py")
+            if name.lower().endswith(".pdf")
+            else __file__
+        )
         r = subprocess.run(
-            [sys.executable, "-I", __file__, Path(name).suffix.lower()],
+            [sys.executable, "-I", worker, Path(name).suffix.lower()],
             input=data,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             timeout=15,
             check=True,
         )
-        return json.loads(r.stdout)
+        return validate(json.loads(r.stdout))
     except subprocess.SubprocessError:
         raise ValueError(
             "추출 실패 / unreadable, encrypted, oversized or scanned file. UTF-8 또는 OCR 필요"
@@ -46,16 +51,7 @@ def parse(name, data):
 
 
 def extract(ext, data):
-    if ext == ".pdf":
-        from pypdf import PdfReader
-
-        if not data.startswith(b"%PDF-"):
-            raise ValueError
-        doc = PdfReader(BytesIO(data), strict=True)
-        if doc.is_encrypted or len(doc.pages) > 300:
-            raise ValueError
-        pages = [p.extract_text() for p in doc.pages]
-    elif ext == ".pptx":
+    if ext == ".pptx":
         from pptx import Presentation
 
         with ZipFile(BytesIO(data)) as z:
@@ -93,6 +89,10 @@ def extract(ext, data):
         pages = ["\n".join(lines(s.shapes)) for s in Presentation(BytesIO(data)).slides]
     else:
         pages = re.split(r"\f|(?m:^[ \t]*---[ \t]*\r?$)", data.decode("utf-8-sig"))
+    return validate(pages)
+
+
+def validate(pages):
     if (
         not 1 <= len(pages) <= 300
         or sum(map(len, pages)) > 500000

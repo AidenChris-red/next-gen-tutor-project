@@ -46,7 +46,11 @@ def handle(req):
                 }
             }
         }
-    if req["mode"] == "worked":
+    if req["mode"] == "paper":
+        from .exam import report
+
+        docs = report(selected, req["lang"], int(req["count"]))
+    elif req["mode"] == "worked":
         docs = lesson.worked(selected, req["level"], req["lang"], int(req["count"]))
     elif req["mode"] == "lookup":
         docs = lesson.lookup(selected, req["focus"], req["lang"], int(req["count"]))
@@ -108,9 +112,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403, b"{}")
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            limit = 32768 if self.path == "/check" else 15 * 1024 * 1024
+            limit = 32768 if self.path == "/check" else 23 * 1024 * 1024
             if not 0 < size <= limit:
-                raise ValueError("10 MiB max")
+                raise ValueError("16 MiB max")
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict) or not all(
                 isinstance(v, str) for v in data.values()

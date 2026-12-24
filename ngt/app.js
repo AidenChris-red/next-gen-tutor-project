@@ -43,9 +43,9 @@ function options() {
   const mode = el("mode").value;
   const live = mode === "recall";
   el("export").hidden = live || mode === "deck";
-  el("filter").hidden = mode === "worked";
-  el("level").disabled = mode === "lookup";
-  el("count").max = mode === "worked" ? 30 : 50;
+  el("filter").hidden = ["worked", "paper"].includes(mode);
+  el("level").disabled = ["lookup", "paper"].includes(mode);
+  el("count").max = ["worked", "paper"].includes(mode) ? 30 : 50;
   el("go").textContent = live ? "문제 시작 · Start →" : "자료 만들기 · Generate →";
 }
 
@@ -67,8 +67,8 @@ async function inspect(sample) {
       if (!response.ok) throw new Error("Sample unavailable");
       file = new File([await response.blob()], "mechanics.md");
     }
-    if (!file || !file.size || file.size > 10485760) {
-      throw new Error("파일 선택 / Choose a nonempty file ≤ 10 MiB");
+    if (!file || !file.size || file.size > 16777216) {
+      throw new Error("파일 선택 / Choose a nonempty file ≤ 16 MiB");
     }
     const data = await new Promise((resolve, reject) => {
       const reader = new FileReader();
