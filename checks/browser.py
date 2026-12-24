@@ -1,75 +1,189 @@
+"""Exercise the actual study desk, pen, page selection, printing and downloads."""
+
 import os
+import sys
+from contextlib import contextmanager
+from http.server import HTTPServer
+from io import BytesIO
+from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
+from pypdf import PdfReader
 
-with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
-    for width in (375, 1280):
-        page = browser.new_page(viewport={"width": width, "height": 900})
-        page.goto("http://127.0.0.1:8765")
-        page.set_input_files("#file", "examples/mechanics.md")
-        expect(page.locator("#go")).to_be_enabled()
-        page.fill("#pages", "9")
-        page.click("#go")
-        expect(page.locator("#status")).to_contain_text("Check")
-        page.fill("#pages", "2")
-        page.select_option("#mode", "exam")
-        page.click("#go")
-        expect(page.locator("a")).to_have_count(2, timeout=20000)
-        assert "운동" in page.locator("#result").text_content()
-        assert "가속도" not in page.locator("#result").text_content()
-        assert page.evaluate("document.documentElement.scrollWidth") <= width
-        with page.expect_download() as d:
-            page.locator("a").first.click()
-        assert d.value.path().read_bytes().startswith(b"%PDF")
-        print(width, d.value.suggested_filename)
-        page.set_input_files("#file", "examples/lab.txt")
-        expect(page.locator("#go")).to_be_enabled()
-        page.select_option("#mode", "worked")
-        page.select_option("#format", "docx")
-        page.fill("#pages", "2")
-        page.click("#go")
-        expect(page.locator("#result")).to_contain_text("-3/2", timeout=15000)
-        assert not page.locator("details").last.evaluate("e=>e.open")
-        page.click("#sample")
-        expect(page.locator("#go")).to_be_enabled()
-        page.select_option("#mode", "recall")
-        page.fill("#count", "2")
-        page.fill("#pages", "1-2")
-        page.click("#go")
-        page.fill("#answer", "속력")
-        page.click("#check")
-        expect(page.locator("#feedback")).to_contain_text("가속도")
-        assert page.evaluate("document.documentElement.scrollWidth") <= width
-        if width == 1280 and os.environ.get("CAPTURE_README") == "1":
-            page.screenshot(path="docs/recall.png", full_page=True)
-        page.click("#check")
-        page.fill("#answer", "에너지")
-        page.press("#answer", "Enter")
-        expect(page.locator("#feedback")).to_contain_text("일치")
-        page.click("#check")
-        expect(page.locator("#status")).to_contain_text("1 / 2")
-        page.get_by_text("오답만 다시 풀기").click()
-        expect(page.locator("#status")).to_contain_text("1 / 1")
-        page.fill("#answer", "가속도")
-        page.click("#check")
-        expect(page.locator("#feedback")).to_contain_text("일치")
-        page.click("#check")
-        expect(page.locator("#result")).to_contain_text("모두 맞혔습니다")
-        page.select_option("#mode", "deck")
-        page.click("#go")
-        with page.expect_download() as download:
-            page.locator("a").click()
-        assert "가속도" in download.value.path().read_text(encoding="utf-8")
-        print(width, "recall, retry, Anki OK")
-        page.set_input_files("#file", "examples/paper.txt")
-        expect(page.locator("#go")).to_be_enabled()
-        page.select_option("#mode", "paper")
-        page.select_option("#format", "pdf")
-        page.fill("#pages", "2")
-        page.click("#go")
-        expect(page.locator("#result")).to_contain_text("답 · 7", timeout=15000)
-        assert "답 · 25" not in page.locator("#result").text_content()
-        assert page.evaluate("document.documentElement.scrollWidth") <= width
-        print(width, "scoped exam OK")
-    browser.close()
+
+def open_controls(page):
+    if not page.locator("#controls").is_visible():
+        page.click("#toggle")
+    expect(page.locator("#go")).to_be_enabled()
+
+
+def upload(page, path):
+    open_controls(page)
+    page.set_input_files("#file", path)
+    expect(page.locator("#heading")).to_have_text("학습 범위")
+    open_controls(page)
+
+
+def choose(page, mode):
+    open_controls(page)
+    page.click(f'[data-mode="{mode}"]')
+
+
+def fits(page, width):
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+
+
+def practice(page, width):
+    expect(page.locator("#answer")).to_be_visible()
+    fits(page, width)
+    if width in (375, 1280) and os.environ.get("CAPTURE_README") == "1":
+        page.screenshot(
+            path="docs/recall.png" if width == 1280 else "docs/mobile.png",
+            full_page=True,
+        )
+    page.click("#zoom")
+    expect(page.locator("aside")).to_be_hidden()
+    page.keyboard.press("Escape")
+    expect(page.locator("aside")).to_be_visible()
+    page.fill("#memo", "풀이 기록")
+    page.click("#draw")
+    page.locator("#ink").scroll_into_view_if_needed()
+    box = page.locator("#ink").bounding_box()
+    page.mouse.move(box["x"] + 20, box["y"] + 65)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 125, box["y"] + 74, steps=12)
+    page.mouse.up()
+    expect(page.locator("#undo")).to_be_enabled()
+    with page.expect_download() as note:
+        page.click("#save-note")
+    assert note.value.path().read_bytes().startswith(b"\x89PNG")
+    page.click("#undo")
+    expect(page.locator("#undo")).to_be_disabled()
+    page.click("#reference")
+    expect(page.locator("#excerpt")).to_contain_text("가속도")
+    page.fill("#expression", "x² − 9 = 0")
+    page.fill("#attempt", "-3,3")
+    page.click('#calculate button[value="no"]')
+    expect(page.locator("#calculation")).to_contain_text("정답")
+    page.keyboard.press("Escape")
+    page.fill("#answer", "가속도")
+    page.click("#check")
+    expect(page.locator("#feedback")).to_contain_text("일치")
+    page.click("#check")
+    expect(page.locator("#memo")).to_have_value("")
+    fits(page, width)
+
+
+def papers(page, width):
+    upload(page, "examples/mechanics.md")
+    page.fill("#pages", "9")
+    page.click("#go")
+    expect(page.locator("#status")).to_contain_text("Check")
+    page.fill("#pages", "2")
+    choose(page, "exam")
+    page.click("#go")
+    expect(page.locator("a")).to_have_count(2, timeout=20000)
+    assert "운동" in page.locator("#result").text_content()
+    assert "가속도" not in page.locator("#result").text_content()
+    fits(page, width)
+    with page.expect_download() as d:
+        page.locator("a").first.click()
+    assert d.value.path().read_bytes().startswith(b"%PDF")
+    page.locator(".teacher summary").click()
+    printed = PdfReader(BytesIO(page.pdf(format="A4")))
+    txt = "".join(p.extract_text() for p in printed.pages).replace(" ", "")
+    assert "모의고사" in txt and "교사용" not in txt
+    upload(page, "examples/lab.txt")
+    choose(page, "worked")
+    page.select_option("#format", "docx")
+    page.fill("#pages", "2")
+    page.click("#go")
+    expect(page.locator("#result")).to_contain_text("-3/2", timeout=15000)
+    assert not page.locator("details").last.evaluate("e=>e.open")
+    upload(page, "examples/force/teacher.pdf")
+    page.click("#reference")
+    expect(page.locator("#excerpt img")).to_be_visible(timeout=15000)
+    assert page.locator("#excerpt img").evaluate("img=>img.naturalHeight") > 500
+    page.click("#ref-text")
+    expect(page.locator("#excerpt")).to_contain_text("force")
+    page.keyboard.press("Escape")
+
+
+def retry(page, width):
+    open_controls(page)
+    page.click("#sample")
+    expect(page.locator("#filename")).to_contain_text("일반물리학")
+    choose(page, "recall")
+    page.fill("#count", "2")
+    page.fill("#pages", "1-2")
+    page.click("#go")
+    page.fill("#answer", "속력")
+    page.click("#check")
+    expect(page.locator("#feedback")).to_contain_text("가속도")
+    fits(page, width)
+    page.click("#check")
+    page.fill("#answer", "에너지")
+    page.press("#answer", "Enter")
+    expect(page.locator("#feedback")).to_contain_text("일치")
+    page.click("#check")
+    expect(page.locator("#status")).to_contain_text("1 / 2")
+    page.get_by_text("오답만 다시 풀기").click()
+    expect(page.locator("#number")).to_contain_text("01 / 01")
+    page.fill("#answer", "가속도")
+    page.click("#check")
+    expect(page.locator("#feedback")).to_contain_text("일치")
+    page.click("#check")
+    expect(page.locator("#result")).to_contain_text("모두 맞혔습니다")
+    choose(page, "deck")
+    page.click("#go")
+    with page.expect_download() as download:
+        page.locator("a").click()
+    assert "가속도" in download.value.path().read_text(encoding="utf-8")
+    upload(page, "examples/paper.txt")
+    choose(page, "paper")
+    page.select_option("#format", "pdf")
+    page.fill("#pages", "2")
+    page.click("#go")
+    expect(page.locator("#result")).to_contain_text("답 · 7", timeout=15000)
+    assert "답 · 25" not in page.locator("#result").text_content()
+    fits(page, width)
+
+
+@contextmanager
+def desk():
+    if "--serve" not in sys.argv:
+        yield "http://127.0.0.1:8765"
+        return
+
+    from ngt.web import Handler
+
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}"
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+if __name__ == "__main__":
+    with desk() as url, sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            executable_path=os.environ.get("CHROMIUM", "/usr/bin/chromium")
+        )
+        for width in (375, 1280):
+            errors = []
+            page = browser.new_page(viewport={"width": width, "height": 900})
+            page.set_default_timeout(7000)
+            page.on("pageerror", lambda error, log=errors: log.append(error))
+            page.goto(url)
+            practice(page, width)
+            print(width, "pen, focus, source and calculation OK", flush=True)
+            papers(page, width)
+            print(width, "print separation, downloads and PDF source OK", flush=True)
+            retry(page, width)
+            assert not errors, errors
+            print(width, "retry, deck and exam OK", flush=True)
+            page.close()
+        browser.close()

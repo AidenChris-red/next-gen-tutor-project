@@ -1,18 +1,33 @@
-"use strict";
+import {installReader, resetReader} from "./reference.js";
+import {icon} from "./icons.js";
+import {clearNotes, showNote} from "./pad.js";
 
 const el = id => document.getElementById(id);
 const result = el("result");
+const mobile = matchMedia("(max-width:790px)");
 const urls = [];
+const modes = {recall:"pencil", notes:"notes", quiz:"quiz", exam:"exam",
+  worked:"worked", paper:"paper", lookup:"lookup", deck:"deck"};
+const roles = {student:"학생용 문제지", teacher:"교사용 해설", notes:"핵심 노트",
+  cards:"Anki 카드", evidence:"근거 문장", solutions:"기출 풀이"};
 let source = null;
 let revision = 0;
 
-function node(tag, content, className = "") {
+function node(tag, text = "", className = "") {
   const item = document.createElement(tag);
-  item.textContent = content;
+  item.textContent = text;
   item.className = className;
   return item;
 }
-
+function action(label, name, css = "primary") {
+  const item = node("button",label,css);
+  item.type = "button";
+  if (name) item.append(icon(name));
+  return item;
+}
+function configure(open) {
+  el("toggle").setAttribute("aria-expanded", String(open));
+}
 function reset() {
   revision++;
   urls.forEach(url => URL.revokeObjectURL(url));
@@ -21,212 +36,373 @@ function reset() {
   el("status").className = "";
   el("bar").max = 3;
   el("bar").value = 0;
+  el("scratch").hidden = true;
+  el("number").textContent = "";
+  el("edition").textContent = "";
+  el("pagefoot").textContent = "NEXT GEN TUTOR";
 }
-
+function title(heading, kicker, number="", subtitle="") {
+  el("heading").textContent = heading;
+  el("kicker").textContent = kicker;
+  el("number").textContent = number;
+  el("edition").textContent = subtitle;
+}
 function report(error) {
   el("status").className = "error";
   el("status").textContent = error.message;
 }
-
 async function post(path, args) {
   const res = await fetch(path, {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify(args)
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(args)
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || "Request failed");
+  if (!res.ok) throw new Error(data.error || "요청을 처리하지 못했습니다.");
   return data;
 }
-
 function options() {
   const mode = el("mode").value;
-  const live = mode === "recall";
-  el("export").hidden = live || mode === "deck";
-  el("filter").hidden = ["worked", "paper"].includes(mode);
-  el("level").disabled = ["lookup", "paper"].includes(mode);
-  el("count").max = ["worked", "paper"].includes(mode) ? 30 : 50;
-  el("go").textContent = live ? "문제 시작 · Start →" : "자료 만들기 · Generate →";
+  const fixed = ["worked","paper"].includes(mode);
+  el("export").hidden = ["recall","deck"].includes(mode);
+  el("filter").hidden = fixed;
+  el("levels").hidden = ["lookup","paper"].includes(mode);
+  el("focus").required = mode === "lookup";
+  el("focus").placeholder = mode === "lookup" ? "찾을 개념을 입력하세요" : "선택 사항";
+  el("count").max = fixed ? 30 : 50;
+  for(const button of el("choices").children) {
+    button.setAttribute("aria-pressed",String(button.dataset.mode === mode));
+  }
+  const verb = {recall:"문제 시작", lookup:"근거 찾기", paper:"기출 풀이 시작",worked:"검산하기"};
+  el("go").replaceChildren(verb[mode] || "자료 만들기",icon("arrow"));
 }
 
-async function inspect(sample) {
+function parseSelection(spec) {
+  const max = source.pages.length;
+  const selected = new Set();
+  if (spec === "all") return new Set(source.pages.map((_,i)=>i+1));
+  for (const part of spec.split(",")) {
+    if (!/^[1-9]\d{0,2}(-[1-9]\d{0,2})?$/.test(part)) return null;
+    const [a,b=a] = part.split("-").map(Number);
+    if (a>b || b>max) return null;
+    for(let i=a; i<=b; i++) selected.add(i);
+  }
+  return selected;
+}
+
+function preview() {
   reset();
+  title("학습 범위", "SOURCE INDEX",source.pages.length+" 쪽");
+  el("bar").value = 2;
+  const checks = [];
+  const selected = parseSelection(el("pages").value);
+  function update() {
+    const pages = checks.flatMap((box,i) => box.checked ? [i+1] : []);
+    el("pages").value = pages.length === checks.length ? "all" : pages.join(",");
+    el("status").textContent = pages.length+"쪽 선택 · "+(source.warnings.length ?
+      "⚠ 표시된 쪽은 문자나 수식을 원본과 대조하세요." : "필요한 쪽만 선택하세요.");
+    use.disabled = !pages.length;
+  }
+  const all = action("전체 선택",null,"quiet");
+  const none = action("선택 해제",null,"quiet");
+  const use = action("선택한 범위로 시작","arrow");
+  use.onclick = () => { configure(true); generate(); };
+  const row = node("div","","line");
+  row.append(all,none,use);
+  result.append(row);
+  for (const [i,excerpt] of source.pages.entries()) {
+    const box = node("input");
+    box.type = "checkbox";
+    box.checked = selected?.has(i+1) ?? true;
+    box.onchange = update;
+    checks.push(box);
+    const label = node("label","","page");
+    label.append(box,node("b",(i+1)+"쪽"),node("span",
+      (source.warnings.includes(i+1) ? "⚠ " : "")+excerpt));
+    result.append(label);
+  }
+  for (const button of [all,none]) button.onclick = () => {
+    checks.forEach(box => box.checked = button === all);
+    update();
+  };
+  update();
+  if (mobile.matches) configure(false);
+}
+
+async function inspect(file, auto=false) {
+  reset();
+  clearNotes();
+  resetReader();
+  el("reference").disabled = true;
   source = null;
   el("controls").disabled = true;
-  el("go").disabled = true;
+  el("go").disabled = el("preview").disabled = true;
   el("pages").value = "all";
   el("focus").value = "";
-  el("heading").textContent = "교재 미리보기 · Preview";
+  title("교재 불러오기","SOURCE INDEX");
+  el("filename").textContent = "학습 자료";
   el("status").textContent = "교재를 읽고 있습니다…";
   el("bar").value = 1;
   try {
-    let file = el("file").files[0];
+    const sample = !file;
     if (sample) {
       el("file").value = "";
       const response = await fetch("/sample");
-      if (!response.ok) throw new Error("Sample unavailable");
+      if (!response.ok) throw new Error("예제 파일을 찾지 못했습니다.");
       file = new File([await response.blob()], "mechanics.md");
     }
-    if (!file || !file.size || file.size > 16777216) {
-      throw new Error("파일 선택 / Choose a nonempty file ≤ 16 MiB");
-    }
-    const data = await new Promise((resolve, reject) => {
+    if (!file.size || file.size > 16777216) throw new Error("16 MiB 이하의 비어 있지 않은 파일을 선택하세요.");
+    const data = await new Promise((resolve,reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result.split(",")[1]);
-      reader.onerror = () => reject(new Error("Read failed"));
+      reader.onerror = () => reject(new Error("파일을 읽지 못했습니다."));
       reader.readAsDataURL(file);
     });
-    const input = {name: file.name, data};
-    const {pages} = await post("/study", {...input, mode: "inspect"});
-    source = input;
-    el("go").disabled = false;
-    el("status").textContent = file.name + "　·　" + pages.length + " 쪽 / pages";
-    el("bar").value = 2;
-    result.append(node("pre", pages.map((p, i) => (i + 1) + "　" + p).join("\n\n")));
+    const input = {name:file.name,data};
+    const info = await post("/study",{...input,mode:"inspect"});
+    source = {...input,...info,sample};
+    source.selection = parseSelection("all");
+    el("reference").disabled = false;
+    el("filename").textContent = sample ? "예제 교재　/　일반물리학" : file.name;
+    el("go").disabled = el("preview").disabled = false;
+    if (auto) el("pages").value = "1-2";
+    else preview();
   } catch (error) {
     el("bar").value = 0;
     report(error);
+    configure(true);
   } finally {
     el("controls").disabled = false;
   }
+  if (auto && source) await generate(true);
 }
 
-function showDocuments(docs, format) {
-  el("heading").textContent = "결과물 · Downloads";
-  el("status").textContent = "완료 / Ready";
+function showDocuments(docs,format,english) {
+  title(english ? "Study sheets" : "학습 자료", "STUDY MATERIAL", format.toUpperCase());
+  el("status").textContent = english ? "Ready to download" : "파일을 따로 저장할 수 있습니다.";
   el("bar").value = 3;
-  for (const [role, item] of Object.entries(docs)) {
-    const link = node("a", "↓ " + role + "." + format);
-    link.download = role + "." + format;
-    const bytes = Uint8Array.from(atob(item.bytes), c => c.charCodeAt(0));
+  for(const [role,item] of Object.entries(docs)) {
+    const name = english ? role : roles[role] || role;
+    const link = node("a",name+" · "+format.toUpperCase(),"download");
+    link.prepend(icon("download"));
+    link.download = role+"."+format;
+    const bytes = Uint8Array.from(atob(item.bytes),c => c.charCodeAt(0));
     link.href = URL.createObjectURL(new Blob([bytes]));
     urls.push(link.href);
-    const block = node("details", "");
+    const block = node("details","",role);
     block.open = role !== "teacher";
-    block.append(node("summary", role), node("pre", item.preview));
-    result.append(block, link);
+    const copy = node("div","","preview");
+    for(const line of item.preview.split("\n")) {
+      copy.append(node("p",line,/^\d+\. /.test(line) ? "item" : ""));
+    }
+    block.append(node("summary",name),copy);
+    result.append(block,link);
+  }
+  el("scratch").hidden = false;
+  showNote("doc:"+revision);
+}
+
+function question(card,index,english) {
+  const item = node("div","","question");
+  const line = node("span");
+  for (const [i,part] of card.prompt.split("_____").entries()) {
+    if (i) {
+      const blank = node("span","","blank");
+      blank.setAttribute("aria-label",english ? "blank" : "빈칸");
+      blank.setAttribute("role","img");
+      line.append(blank);
+    }
+    line.append(part);
+  }
+  item.append(node("strong",String(index+1).padStart(2,"0")+"."),line);
+  result.append(item);
+  if (source.sample && card.quote.startsWith("가속도는")) {
+    const img = node("img","","diagram");
+    img.src = "/motion.svg";
+    img.alt = "같은 시간 간격마다 오른쪽으로 더 빠르게 움직이는 공";
+    result.append(img);
   }
 }
 
-function round(cards, lang, level) {
-  const current = revision;
-  const t = (ko, en) => lang === "ko" ? ko : en;
+function round(cards,lang,level,auto=false) {
+  const current = ++revision;
+  const english = lang === "en";
+  const t = (ko,en) => english ? en : ko;
   const misses = [];
   let index = 0;
-  el("heading").textContent = t("기억에서 꺼내기", "Active recall");
   el("bar").max = cards.length;
+  const skill = t({beginner:"입문",intermediate:"중급",advanced:"심화"}[level],level);
 
   function next() {
     result.replaceChildren();
     el("bar").value = index;
     if (index === cards.length) {
-      el("heading").textContent = t("학습 결과", "Round complete");
-      el("status").textContent = t("원문 일치", "Matched") + "　" +
-        (index - misses.length) + " / " + index;
-      result.append(node("h3", misses.length ?
-        t("다시 풀 문제", "Review queue") : t("모두 맞혔습니다!", "All correct!")));
-      for (const card of misses) {
-        result.append(node("p", "[" + card.page + "] " + card.prompt));
-      }
-      const retry = node("button", misses.length ?
-        t("오답만 다시 풀기", "Retry misses") : t("한 번 더 풀기", "Repeat"));
-      retry.onclick = () => round(misses.length ? misses : cards, lang, level);
+      title(t("학습 결과","Round complete"),"REVIEW",Math.round(100*(index-misses.length)/index)+"%");
+      el("status").textContent = t("원문 일치","Matched")+"　"+(index-misses.length)+" / "+index;
+      result.append(node("h3",misses.length ? t("다시 풀 문제","Review queue") : t("모두 맞혔습니다!","All correct!")));
+      for(const card of misses) result.append(node("p","["+card.page+"] "+card.prompt));
+      const retry = action(misses.length ? t("오답만 다시 풀기","Retry misses") : t("한 번 더 풀기","Repeat"),"arrow");
+      retry.onclick = () => round(misses.length ? misses : cards,lang,level);
       result.append(retry);
+      const notes = node("div","","past");
+      for(const [i,card] of cards.entries()) {
+        const view = action(t("풀이 노트 ","Note ")+(i+1),null,"quiet");
+        view.onclick = () => {
+          source.active = card.page;
+          showNote(current+":"+i);
+          el("pagefoot").textContent = "NOTE  /  "+(i+1);
+          el("status").textContent = "["+card.page+"] "+card.prompt;
+        };
+        notes.append(view);
+      }
+      result.append(notes);
       return;
     }
     const card = cards[index];
-    el("status").textContent = source.name + "　·　" + (index + 1) + " / " + cards.length;
-    const form = node("form", "");
-    const answer = node("input", "");
+    source.active = card.page;
+    const chapter = source.sample ? ["운동과 힘","일과 에너지","Circuits"][card.page-1] : "";
+    title(chapter || t("빈칸 채우기","Active recall"),"ACTIVE RECALL",
+      String(index+1).padStart(2,"0")+" / "+String(cards.length).padStart(2,"0"),
+      skill+"　·　"+t("교재 "+card.page+"쪽","Page "+card.page));
+    el("status").textContent = t("빈칸에 들어갈 말을 교재의 표현으로 적어보세요.","Complete the gap using the wording in your material.");
+    el("pagefoot").textContent = "NOTE  /  "+String(index+1).padStart(2,"0");
+    el("scratch").hidden = false;
+    showNote(current+":"+index);
+    question(card,index,english);
+    const form = node("form");
+    const answer = node("input");
     answer.id = "answer";
     answer.autocomplete = "off";
     answer.maxLength = 500;
-    answer.placeholder = t("빈칸에 들어갈 말", "Missing phrase");
-    const label = node("label", t("내 답", "Your answer"));
-    label.append(answer);
-    const submit = node("button", t("답 확인", "Check answer"));
+    answer.placeholder = t("답을 입력하세요","Your answer");
+    const label = node("label",t("내 답","Answer"));
+    label.htmlFor = "answer";
+    const row = node("div","","answer-row");
+    row.append(label,answer);
+    const submit = action(t("정답 확인","Check answer"),"arrow");
+    submit.type = "submit";
     submit.id = "check";
-    const feedback = node("div", "");
+    const feedback = node("div");
     feedback.id = "feedback";
     feedback.hidden = true;
-    feedback.setAttribute("aria-live", "polite");
-    form.append(label);
+    feedback.setAttribute("aria-live","polite");
+    const actions = node("div","","actions");
     if (level !== "advanced") {
-      const hint = node("button", t("힌트 보기", "Show hint"), "secondary");
-      hint.type = "button";
+      const hint = action(t("힌트 보기","Show hint"),null,"hint");
+      hint.prepend(icon("bulb"));
       hint.onclick = () => {
-        hint.replaceWith(node("p", t("첫 글자", "Starts with") + "　" + card.answer[0] + "…"));
+        hint.textContent = t("첫 글자　","Starts with　")+card.answer[0]+"…";
+        hint.disabled = true;
         answer.focus();
       };
-      form.append(hint);
+      actions.append(hint);
     }
-    form.append(feedback, submit);
-    result.append(node("span", t("교재 ", "Page ") + card.page + t("쪽", ""), "tag"),
-      node("div", card.prompt, "question"), form);
-    answer.focus({preventScroll: true});
+    actions.append(submit);
+    form.append(row,feedback,actions);
+    result.append(form);
+    if (!auto && !mobile.matches) answer.focus({preventScroll:true});
     form.onsubmit = async event => {
       event.preventDefault();
       if (submit.disabled) return;
       if (answer.disabled) {
         index++;
         next();
+        if (mobile.matches) el("heading").scrollIntoView();
         return;
       }
       answer.disabled = submit.disabled = true;
       try {
-        const graded = await post("/check", {...card, page: String(card.page),
-          response: answer.value, lang});
+        const graded = await post("/check",{...card,page:String(card.page),response:answer.value,lang});
         if (current !== revision) return;
         if (!graded.ok) misses.push(card);
-        form.querySelector(".secondary")?.remove();
+        actions.querySelector(".hint")?.remove();
         feedback.className = graded.ok ? "" : "wrong";
-        feedback.replaceChildren(node("b", graded.feedback),
-          node("div", t("정답　", "Answer　") + card.answer),
-          node("div", "[" + card.page + "] " + card.quote));
+        feedback.append(node("b",graded.feedback+"　·　"+t("정답 ","Answer ")+card.answer),
+          node("div","["+card.page+"] "+card.quote));
         feedback.hidden = false;
-        el("bar").value = index + 1;
-        submit.textContent = index + 1 === cards.length ?
-          t("결과 보기", "Results") : t("다음 문제 →", "Next →");
+        el("bar").value = index+1;
+        submit.replaceChildren(index+1===cards.length ? t("결과 보기","Results") : t("다음 문제","Next"),icon("arrow"));
       } catch (error) {
         if (current !== revision) return;
         answer.disabled = false;
         report(error);
       } finally {
         submit.disabled = false;
-        if (current === revision) submit.focus({preventScroll: true});
+        if (current === revision) submit.focus({preventScroll:true});
       }
     };
   }
   next();
 }
 
-async function generate() {
-  if (!source || !el("count").reportValidity()) return;
+async function generate(auto=false) {
+  if (!source) return;
+  if (el("controls").disabled) return;
+  for(const id of ["count","focus"]) {
+    if (!el(id).checkValidity()) {
+      configure(true);
+      el(id).reportValidity();
+      return;
+    }
+  }
+  const pages = el("pages").value.replace(/\s+/g,"");
+  if (!parseSelection(pages)) {
+    report(new Error("쪽 범위를 확인하세요. Check pages 1–"+source.pages.length));
+    configure(true);
+    el("pages").focus();
+    return;
+  }
   reset();
   el("controls").disabled = true;
-  el("status").textContent = "처리 중 / Processing…";
+  el("status").textContent = "처리 중…";
   el("bar").value = 2;
   try {
-    const args = {...source};
-    for (const key of ["mode", "level", "pages", "count", "focus", "lang", "format"]) {
-      args[key] = el(key).value;
-    }
-    const data = await post("/study", args);
-    if (data.cards) round(data.cards, args.lang, args.level);
-    else showDocuments(data.docs, args.mode === "deck" ? "tsv" : args.format);
-    if (matchMedia("(max-width: 790px)").matches) {
-      el("heading").scrollIntoView({block: "start"});
-    }
+    source.selection = parseSelection(pages);
+    source.active = null;
+    const args = {name:source.name,data:source.data,pages};
+    for (const key of ["mode","level","count","focus","lang","format"]) args[key] = el(key).value;
+    const data = await post("/study",args);
+    if (data.cards) round(data.cards,args.lang,args.level,auto);
+    else showDocuments(data.docs,args.mode === "deck" ? "tsv" : args.format,args.lang==="en");
+    configure(false);
+    if (!auto && mobile.matches) el("desk").scrollIntoView();
   } catch (error) {
     el("bar").value = 0;
     report(error);
+    configure(true);
   } finally {
     el("controls").disabled = false;
   }
 }
 
-el("file").onchange = () => inspect(false);
-el("sample").onclick = () => inspect(true);
-el("go").onclick = generate;
+for(const span of document.querySelectorAll("[data-icon]")) span.replaceWith(icon(span.dataset.icon));
+for(const option of el("mode").options) {
+  const button = action(option.textContent,null,"");
+  button.dataset.mode = option.value;
+  button.prepend(icon(modes[option.value]));
+  button.onclick = () => { el("mode").value = option.value; options(); };
+  el("choices").append(button);
+}
+el("toggle").onclick = () => configure(el("toggle").getAttribute("aria-expanded") !== "true");
+el("file").onchange = () => { const file = el("file").files[0]; el("file").value = ""; if(file) inspect(file); };
+el("sample").onclick = () => inspect(null);
+el("preview").onclick = preview;
+el("go").onclick = () => generate();
 el("mode").onchange = options;
+el("help").onclick = () => el("guide").showModal();
+el("print").onclick = () => window.print();
+el("zoom").onclick = () => {
+  const active = document.body.classList.toggle("focus");
+  el("zoom").setAttribute("aria-pressed",String(active));
+  el("zoom").querySelector("span").textContent = active ? "설정 표시" : "집중 모드";
+};
+document.addEventListener("keydown",event => {
+  if (event.key === "Escape" && !el("guide").open && document.body.classList.contains("focus")) el("zoom").click();
+});
+for(const type of ["dragover","dragleave","drop"]) el("drop").addEventListener(type,event => {
+  event.preventDefault();
+  el("drop").classList.toggle("active",type==="dragover");
+  if(type==="drop" && !el("controls").disabled && event.dataTransfer.files.length) inspect(event.dataTransfer.files[0]);
+});
+installReader(() => source,post);
 options();
+inspect(null,true);

@@ -286,7 +286,7 @@ def english(page: str, lang: str):
                         "중근 조건은 판별식이 0인 것입니다.",
                         "A repeated root requires D = 0.",
                     ),
-                    f"{b}² − 4({a})c = 0  →  c = {c}",
+                    f"({b})² − 4({a})c = 0  →  c = {c}",
                     f"x = −b/(2a) = {x}, f({x}) = 0",
                 ),
                 flag,
@@ -493,12 +493,13 @@ def english(page: str, lang: str):
         )
 
 
+NUMBERED = re.compile(r"(?m)^(?=[ \t]*(\d{1,2})\.\s*([^\[\]]{1,420})\[\s*\d\s*점\s*\])")
+
+
 def analyze(selection: dict[int, str], lang: str = "ko"):
     seen = set()
     for number, page in selection.items():
-        for match in re.finditer(
-            r"(?m)^(?=[ \t]*(\d{1,2})\.\s*([^\[\]]{1,420})\[\s*\d\s*점\s*\])", page
-        ):
+        for match in NUMBERED.finditer(page):
             try:
                 solved = calculus(match[2], lang)
             except ValueError:
@@ -523,7 +524,35 @@ def report(selection, lang, count):
         if ko
         else "Check exponents, signs and conditions. Omitted items are unsolved.",
     ]
-    for i, (page, label, sol) in enumerate(analyze(selection, lang), 1):
+    found = list(itertools.islice(analyze(selection, lang), count + 1))
+    shown = {(p, label) for p, label, _ in found[:count]}
+    if len(found) > count:
+        lines.append(
+            "일부 풀이가 개수 제한으로 생략됐습니다."
+            if ko
+            else "More solutions available. Raise the item limit."
+        )
+    for number, text in selection.items():
+        if not text.strip() or "�" in text:
+            lines.append(
+                f"[{number}] "
+                + (
+                    "문자 누락 가능성 · 원본 대조 필요"
+                    if ko
+                    else "Possible missing symbols. Check the original page."
+                )
+            )
+        omitted = dict.fromkeys(
+            m[1] for m in NUMBERED.finditer(text) if (number, m[1]) not in shown
+        )
+        if omitted:
+            heading = (
+                "미표시 문항 후보 (중복·개수 제한 포함)"
+                if ko
+                else "Unlisted item candidates (including duplicates and limits)"
+            )
+            lines.append(f"[{number}] {heading} · " + ", ".join(omitted))
+    for i, (page, label, sol) in enumerate(found[:count], 1):
         lines.extend(
             [
                 f"{i}. [{page}] {label}",
@@ -532,9 +561,7 @@ def report(selection, lang, count):
                 sol.status,
             ]
         )
-        if i == count:
-            break
-    if len(lines) == 2:
+    if not found:
         lines.append(
             "지원 유형이 없습니다. 원문을 확인해 주세요."
             if ko

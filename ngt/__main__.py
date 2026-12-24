@@ -169,7 +169,7 @@ def run(a):
         return
     a.out.mkdir(parents=True, exist_ok=True)
     outputs = {
-        a.out / (role + "." + a.format): render(lines, a.format, stats)
+        a.out / (role + "." + a.format): render(lines, a.format, stats, role=role)
         for role, lines in docs.items()
     }
     if any(path.exists() for path in outputs):

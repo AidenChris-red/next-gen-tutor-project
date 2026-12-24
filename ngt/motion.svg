@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 142">
+ <defs>
+  <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 0V4" stroke="#273633" stroke-width="1.5"/></pattern>
+  <g id="ball" stroke="#293c38" stroke-width="1.35"><circle r="17" fill="#fffef9"/><path d="M-16 -5Q-2 14 14 -9A17 17 0 0 1-16 -5" fill="url(#hatch)" stroke="none"/><path d="M-13 -11Q5 -13 11 12M-13 10Q-8 -5 8 -15" fill="none"/></g>
+  <marker id="arrow" markerWidth="7" markerHeight="6" refX="6" refY="3" orient="auto"><path d="M0 0 7 3 0 6 1.5 3Z" fill="#ae4529"/></marker>
+ </defs>
+ <g fill="none" stroke="#56625c">
+  <path d="M18 90H440M58 88v8m103-8v8m181-8v8"/>
+  <path d="M18 91h422v6H18Z" stroke="none" fill="url(#hatch)" opacity=".28"/>
+  <path stroke-dasharray="3 5" d="M58 37V74h284V37M161 37V74" opacity=".55"/>
+  <path d="M34 69h-6m107-3h-21m23 6h-10m186-8h-32m27 6h-46m48 7h-20"/>
+ </g>
+ <g stroke="#ae4529" stroke-width="1.7" marker-end="url(#arrow)"><path d="M58 37h30"/><path d="M161 37h56"/><path d="M342 37h84"/></g>
+ <g font-family="Georgia,serif" font-style="italic" font-size="16" fill="#ae4529"><text x="63" y="24">v₁</text><text x="182" y="24">v₂</text><text x="375" y="24">v₃</text></g>
+ <use href="#ball" transform="translate(58 73)"/><use href="#ball" transform="translate(161 73) rotate(65)"/><use href="#ball" transform="translate(342 73) rotate(145)"/>
+ <g font-family="Georgia,serif" font-style="italic" font-size="16" fill="#293c38" text-anchor="middle"><text x="58" y="119">t</text><text x="161" y="119">t + Δt</text><text x="342" y="119">t + 2Δt</text></g>
+</svg>

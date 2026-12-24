@@ -1,0 +1,19 @@
+@page {
+  size: A4;
+  margin: 23mm 20mm 20mm;
+  @top-left {content: "NEXT GEN TUTOR"; font: bold 9pt serif; letter-spacing: 2pt; color:#214c40;}
+  @top-right {content: "STUDY   /   NOTES"; font:8pt monospace; color:#84402a;}
+  @bottom-center {content: "—   " counter(page) "   /   " counter(pages) "   —"; font:9pt serif; color:#646257;}
+}
+body { margin:0; font:11pt/1.65 'Noto Sans CJK KR', sans-serif; color:#202f2a; overflow-wrap:anywhere }
+h1 { font: bold 23pt/1.5 'Noto Serif CJK KR', serif; padding-bottom:9pt; border-bottom:3pt double #22342f; margin:0 0 12pt; break-after:avoid }
+section { break-inside:avoid; margin-bottom:14pt }
+p { break-inside:avoid; margin:0 0 5pt }
+p:first-of-type { color:#184e42; font-weight:bold }
+section.item { border-top:.6pt solid #d7d3c8; padding-top:10pt }
+section.item p:first-child {font: bold 12pt/1.75 'Noto Serif CJK KR', serif; color:#202f2a}
+section.item p:first-child strong { color:#a9462a; padding-right:6pt }
+section.student { margin-bottom:16pt }
+section.student:after { content:""; display:block; height:20pt; margin-top:7pt; border-bottom:.55pt solid #a7bdc7; border-top:.55pt solid #a7bdc7 }
+table,img { width:100% }
+td { border-bottom:1px solid #b2c8be; padding:5px }

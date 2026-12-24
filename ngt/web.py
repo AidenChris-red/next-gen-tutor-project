@@ -2,6 +2,8 @@
 
 import base64
 import json
+import subprocess
+import sys
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -11,8 +13,14 @@ from .render import render
 
 ASSETS = {
     "/": ("index.html", "text/html"),
+    "/pad.js": ("pad.js", "text/javascript"),
+    "/icons.js": ("icons.js", "text/javascript"),
+    "/motion.svg": ("motion.svg", "image/svg+xml"),
+    "/grain.svg": ("grain.svg", "image/svg+xml"),
     "/app.js": ("app.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
+    "/reference.js": ("reference.js", "text/javascript"),
+    "/book.svg": ("book.svg", "image/svg+xml"),
     "/sample": ("../examples/mechanics.md", "text/plain"),
 }
 
@@ -25,17 +33,78 @@ def check_answer(req):
     return {"ok": ok, "feedback": feedback}
 
 
+class InputError(ValueError):
+    """A safe, actionable error message for the study desk."""
+
+
+def render_page(req):
+    page = int(req["page"])
+    data = base64.b64decode(req["data"], validate=True)
+    if not (
+        1 <= page <= 300 and len(data) <= material.LIMIT and data.startswith(b"%PDF-")
+    ):
+        raise InputError("PDF와 쪽 번호를 확인하세요.")
+    try:
+        png = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                Path(__file__).with_name("pdftext.py"),
+                "--page",
+                str(page),
+            ],
+            input=data,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=12,
+            check=True,
+        ).stdout
+    except subprocess.SubprocessError:
+        raise InputError(
+            "PDF 이미지가 없습니다. Poppler 설치 및 문서 권한을 확인하세요."
+        ) from None
+    return {"png": base64.b64encode(png).decode()}
+
+
+def calculate(req):
+    from .stem import solve
+
+    try:
+        explanation = solve(
+            req["problem"],
+            req["level"],
+            req["lang"],
+            req.get("hint") == "yes",
+            req.get("answer") or None,
+        )
+    except ValueError as error:
+        raise InputError(str(error)) from None
+    return {"steps": explanation}
+
+
 def handle(req):
-    pages = material.parse(req["name"], base64.b64decode(req["data"], validate=True))
+    data = base64.b64decode(req["data"], validate=True)
+    try:
+        pages = material.parse(req["name"], data)
+    except ValueError:
+        raise InputError(
+            "추출 실패 · PDF, PPTX, UTF-8 TXT 또는 MD를 선택하세요. 스캔 문서는 OCR이 필요합니다."
+        ) from None
     if req["mode"] == "inspect":
-        return {"pages": [p[:85] or "⚠ OCR" for p in pages]}
+        return {
+            "texts": pages,
+            "pages": [p[:100] or "⚠ OCR" for p in pages],
+            "warnings": [i for i, p in enumerate(pages, 1) if "�" in p or not p],
+        }
     selected = material.scope(pages, req["pages"])
     if req["lang"] not in ("ko", "en") or not 1 <= int(req["count"]) <= 50:
         raise ValueError("options")
     if req["mode"] in ("recall", "deck"):
         cards = study.cards(selected, req["level"], req["focus"])[: int(req["count"])]
         if not cards:
-            raise ValueError("no cards")
+            raise InputError(
+                "문제에 쓸 문장이 없습니다. 핵심어를 지우거나 범위를 넓혀 보세요."
+            )
         if req["mode"] == "recall":
             return {"cards": [asdict(card) for card in cards]}
         return {
@@ -51,7 +120,12 @@ def handle(req):
 
         docs = report(selected, req["lang"], int(req["count"]))
     elif req["mode"] == "worked":
-        docs = lesson.worked(selected, req["level"], req["lang"], int(req["count"]))
+        try:
+            docs = lesson.worked(selected, req["level"], req["lang"], int(req["count"]))
+        except ValueError:
+            raise InputError(
+                "지원하는 독립 수식이 없습니다. 교재 보기에서 식을 직접 입력해 보세요."
+            ) from None
     elif req["mode"] == "lookup":
         docs = lesson.lookup(selected, req["focus"], req["lang"], int(req["count"]))
     else:
@@ -67,7 +141,9 @@ def handle(req):
         "docs": {
             k: {
                 "preview": "\n".join(lines),
-                "bytes": base64.b64encode(render(lines, req["format"])).decode(),
+                "bytes": base64.b64encode(
+                    render(lines, req["format"], role=k)
+                ).decode(),
             }
             for k, lines in docs.items()
         }
@@ -86,7 +162,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            "default-src 'self'; style-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         )
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(data)))
@@ -103,16 +179,22 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, (Path(__file__).parent / filename).read_bytes(), mime)
 
     def do_POST(self):
+        handlers = {
+            "/study": handle,
+            "/check": check_answer,
+            "/calculate": calculate,
+            "/page": render_page,
+        }
         if (
             not self.allowed()
-            or self.path not in ("/study", "/check")
+            or self.path not in handlers
             or self.headers.get("Origin") != "http://" + self.headers["Host"]
             or self.headers.get("Content-Type") != "application/json"
         ):
             return self.reply(403, b"{}")
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            limit = 32768 if self.path == "/check" else 23 * 1024 * 1024
+            limit = 32768 if self.path in ("/check", "/calculate") else 23 * 1024 * 1024
             if not 0 < size <= limit:
                 raise ValueError("16 MiB max")
             data = json.loads(self.rfile.read(size))
@@ -122,10 +204,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("JSON")
             self.reply(
                 200,
-                json.dumps(
-                    check_answer(data) if self.path == "/check" else handle(data)
-                ).encode(),
+                json.dumps(handlers[self.path](data)).encode(),
             )
+        except InputError as error:
+            self.reply(400, json.dumps({"error": str(error)}).encode())
         except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
             self.reply(
                 400,

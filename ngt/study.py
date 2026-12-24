@@ -91,7 +91,24 @@ def cards(selection, level="beginner", focus=""):
                 batch, key=lambda c: -sum(counts[m[0].lower()] for m in words(c.quote))
             )
         )
-    return [c for row in zip_longest(*groups) for c in row if c]
+    ordered = [c for row in zip_longest(*groups) for c in row if c]
+    if level == "advanced":
+        return ordered
+    # Prefer another marked noun when a Korean answer would repeat.
+    # Keep the original sentence order and never remove a question.
+    seen = set()
+    for index, card in enumerate(ordered):
+        if normalize(card.answer) in seen:
+            for token in words(card.quote):
+                term = headword(token[0])
+                if term == token[0] or normalize(term) in seen or term in STOP:
+                    continue
+                prompt = mask_term(card.quote, term)
+                if prompt != card.quote:
+                    ordered[index] = Card(card.page, card.quote, prompt, term)
+                    break
+        seen.add(normalize(ordered[index].answer))
+    return ordered
 
 
 def grade(card, response, lang):

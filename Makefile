@@ -18,3 +18,7 @@ verify-skill:
 
 web:
 	$(PYTHON) -m ngt web
+
+.PHONY: browser-check
+browser-check:
+	$(PYTHON) -m checks.browser --serve

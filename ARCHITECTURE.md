@@ -16,7 +16,7 @@ The dependency-free tutor.py remains isolated. python -m ngt dispatches to the f
 |web|Loopback HTML and JS → same-origin JSON upload → in-memory processing → textContent previews and download blobs|
 |tools|Optional host contract for tests and future integrations. No transport, automatic calls or account logic|
 
-The web client sends bytes to 127.0.0.1 twice, for inspection and for generation. All pages are visible to the local owner during inspection. Only scoped pages reach retrieval and study functions. No remote resources are required. Linux extraction uses a 768 MiB address-space ceiling and 10 CPU seconds. The parent timeout is 15 seconds. These limits do not constitute an OS sandbox. Use a maintained isolated system when handling untrusted files. The synchronous server is for a single local user. Avoid exposing it over a network.
+The web client sends bytes to 127.0.0.1 for inspection, generation and each requested PDF preview. All pages are visible to the local owner during inspection. Only scoped pages reach retrieval and study functions. No remote resources are required. Linux extraction uses a 768 MiB address-space ceiling and 10 CPU seconds. The parent timeout is 15 seconds. These limits do not constitute an OS sandbox. Use a maintained isolated system when handling untrusted files. The synchronous server is for a single local user. Avoid exposing it over a network.
 
 ## Evidence and privacy
 
@@ -35,3 +35,12 @@ The text-only ZIP uses the buyer's agent and its document access. Sharing files 
 - history updates counters and calendar stages in one SQLite transaction. Old progress rows without a date start due. Browser sessions never call the persistence layer.
 - pdftext is a separate isolated PDF worker. It uses installed Poppler tools when available and pypdf otherwise. The Korean two-column adapter infers some powers and indices from coordinates and converts a small subset of font glyphs. An unknown glyph or wrong reading order can still invalidate an expression.
 - exam matches restricted sentence structures and delegates residue-class counting to sequence. It does not use answer files, query a remote service or identify a paper by hash. checks/benchmark.py emits the PDF digest and predicted values for independent review. The Agensi candidate continues to include only the original standalone checker.
+
+## Paper desk
+
+The browser posts a document to /study for inspection. The response includes extracted page text and warning indices. The browser retains the file and posts the selected range for generation. Inspection and range editing can expose the whole document to its local owner. Range selection controls study content, not authorization.
+
+- reference.js shows text or requests one PDF page from /page. A separate process checks permissions with pdfinfo and renders a PNG with pdftoppm. Linux limits worker memory and CPU. Closing the dialog revokes its image URL. /calculate delegates only an explicit problem and optional answer to stem.
+- pad.js stores typed notes and pen strokes per round and question in tab memory. PNG export happens on a browser canvas. No note endpoint exists.
+- app.js separates student and teacher views. Browser print CSS suppresses teacher panels. render.py applies print.css for downloadable PDFs and adds writing lines to student items. Send only the student file to learners.
+- After interleaving pages, beginner and intermediate cards can mask another Korean noun to reduce repeated answers. This can change the card identifier used for opt-in review. Existing records are retained.

@@ -73,7 +73,7 @@ def korean_page(page: ET.Element) -> str:
     return re.sub(r"[\ue000-\uf8ff]", "�", text)
 
 
-def poppler(data: bytes) -> list[str]:
+def check_permissions(data: bytes) -> None:
     # pdfinfo only supplies permission flags. Do not request any passwords.
     info = subprocess.run(
         ["pdfinfo", "-"],
@@ -85,6 +85,40 @@ def poppler(data: bytes) -> list[str]:
     )
     if b"copy:no" in info.stdout:
         raise ValueError("copy restricted")
+    if not re.search(rb"(?m)^Encrypted:\s+(?:no\b|yes\s+\(.*copy:yes\b)", info.stdout):
+        raise ValueError("unknown permissions")
+
+
+def preview(data: bytes, page: int) -> bytes:
+    """Render one page as inert raster data. Never open active PDF content."""
+    if not (1 <= page <= 300 and data.startswith(b"%PDF-")):
+        raise ValueError("invalid page")
+    check_permissions(data)
+    raster = subprocess.run(
+        [
+            "pdftoppm",
+            "-f",
+            str(page),
+            "-l",
+            str(page),
+            "-singlefile",
+            "-scale-to",
+            "1800",
+            "-png",
+            "-",
+        ],
+        input=data,
+        capture_output=True,
+        check=True,
+        timeout=6,
+    ).stdout
+    if not raster.startswith(b"\x89PNG\r\n\x1a\n") or len(raster) > 12 * 1024 * 1024:
+        raise ValueError("invalid preview")
+    return raster
+
+
+def poppler(data: bytes) -> list[str]:
+    check_permissions(data)
     raw = subprocess.run(
         ["pdftotext", "-enc", "UTF-8", "-", "-"],
         input=data,
@@ -129,4 +163,7 @@ if __name__ == "__main__":
 
         resource.setrlimit(resource.RLIMIT_AS, (768 << 20, 768 << 20))
         resource.setrlimit(resource.RLIMIT_CPU, (10, 10))
-    print(json.dumps(read_pdf(sys.stdin.buffer.read())))
+    if len(sys.argv) == 3 and sys.argv[1] == "--page":
+        sys.stdout.buffer.write(preview(sys.stdin.buffer.read(), int(sys.argv[2])))
+    else:
+        print(json.dumps(read_pdf(sys.stdin.buffer.read())))

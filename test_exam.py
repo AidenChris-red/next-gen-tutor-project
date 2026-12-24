@@ -90,3 +90,33 @@ class ExamReading(unittest.TestCase):
 
     def test_zero_cost_cycle(self):
         self.assertRaises(ValueError, sequence.count_terms, 1, 2, 0, 4, 10)
+
+
+class ExamCoverage(unittest.TestCase):
+    def test_omitted_number_excludes_printed_answers(self):
+        page = material.read("examples/paper.txt")[0]
+        lines = exam.report({8: page + "\n19. 미지원 유형 [4점]"}, "ko", 3)["solutions"]
+        self.assertIn("[8] 미표시 문항 후보 (중복·개수 제한 포함) · 19", lines)
+        self.assertIn("답 · 25", lines)
+
+    def test_limit_only_warns_when_another_solution_exists(self):
+        page = material.read("examples/paper.txt")[0]
+        self.assertIn("Raise the item limit", str(exam.report({1: page}, "en", 1)))
+        self.assertNotIn("Raise the item limit", str(exam.report({1: page}, "en", 2)))
+
+    def test_corrupt_page_without_solution(self):
+        result = str(exam.report({7: "2. x� [3점]"}, "en", 2))
+        self.assertIn("[7] Possible missing", result)
+        self.assertIn("No supported", result)
+
+    def test_signed_coefficient_in_discriminant(self):
+        result = str(
+            exam.report(
+                {
+                    1: "3x^2 - 6x + c = 0 where c is a constant. The equation has exactly one solution. What is the value of c?"
+                },
+                "en",
+                2,
+            )
+        )
+        self.assertIn("(-6)²", result)

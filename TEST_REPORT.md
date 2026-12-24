@@ -33,3 +33,11 @@ ZIP SHA-256은 379e0f3ba553f6c61827d884f5198f534c2d59367cfe3f7c97b9d48a42496e6f 
 375px 및 1280px Chromium에서 예제 교재 선택, 두 문제 중 한 문제 오답 처리, 해당 문제만 재시험, TSV 다운로드, 지정 쪽의 기출 풀이를 확인했습니다. 두 크기에서 원래의 PDF 다운로드와 DOCX 생성 흐름도 재검사했습니다. 실제 Anki 앱에서 가져오기는 미검증입니다.
 
 [공개 시험 평가](docs/EXAMS.md)에 원본 PDF 30세트와 문항별 결과를 정리했습니다. 초기 시험지 일부는 시간 제한, 글꼴과 PDF 읽기 문제로 실패했습니다. 선택적 Poppler 판독과 구조별 문항 매칭 후 재실행했습니다. 공식 정답과 수치 일치 여부를 제품의 일반화 성능과 구분했습니다.
+
+## 종이 학습지 개편 검증
+
+- Python 3.12 가상환경에서 `make check`로 원래 4개를 포함한 116개 테스트, Ruff lint·format, 제출용 스킬 ZIP 대조를 통과했습니다. `python -m pip check`도 통과했습니다.
+- Playwright 1.62.0과 Chromium으로 `make browser-check`를 실행했습니다. 375×900과 1280×900에서 펜 입력과 취소, 문항별 노트 분리, PNG 다운로드, 집중 모드, 원문 대조, PDF 래스터 보기, 직접 검산, 오답 재시험과 내보내기를 확인했습니다. 교사 패널을 열고 브라우저 인쇄 PDF를 생성해 학생용 제목이 있고 교사용 제목이 빠졌는지 확인했습니다. 모바일은 뷰포트 모사이며 실제 스타일러스와 Safari는 미검증입니다.
+- Playwright 이벤트에 내장 append를 직접 등록하면 예외가 나서 콜백으로 감싼 뒤 재검사했습니다. Ruff에서 지적한 테스트 입력과 import 순서도 수정했습니다.
+- `python -m ngt study examples/mechanics.md --pages 1-2 --mode exam --count 6 --format pdf --out new-print`로 만드는 [학생용](examples/print/student.pdf)과 [교사용](examples/print/teacher.pdf)은 각각 A4 한 쪽입니다. 한글 텍스트, 번호와 필기 여백을 검토했습니다.
+- PDF 권한 검사 변경 후 로컬 원본 30세트에 checks.benchmark를 재실행해 이전 CSV와 바이트 단위로 일치함을 확인했습니다. [기존 평가](docs/EXAMS.md)는 개발 표본이며 정답률 상승이나 해설의 교육 효과를 보여 주지 않습니다. 미표시 후보는 번호와 배점을 읽은 일부 문항만 대상으로 합니다.

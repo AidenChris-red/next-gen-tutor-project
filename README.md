@@ -6,7 +6,15 @@
 
 [예제 교재](examples/lecture.pptx) · [학생용 문제지](examples/exam/student.docx) · [풀이 PDF](examples/solutions/solutions.pdf) · [한국·미국 공개 시험 평가](docs/EXAMS.md) · [기여 방법](CONTRIBUTING.md)
 
-![실제 브라우저에서 예제 교재의 오답과 1쪽 근거를 확인하는 모습](docs/recall.png)
+![일반물리학 예제와 펜 노트가 있는 실제 학습 화면](docs/recall.png)
+
+[모바일 화면](docs/mobile.png) · [A4 학생용 PDF](examples/print/student.pdf) · [교사용 PDF](examples/print/teacher.pdf)
+
+첫 화면에서 예제 문제를 바로 풀 수 있습니다. **교재 보기**에서 해당 쪽의 원문을 읽고 **직접 검산**에 `x² − 9 = 0`과 내 답 `-3,3`을 입력해 보세요. PDF 원본 확대에는 Poppler의 pdfinfo와 pdftoppm이 필요합니다. PPTX는 추출한 텍스트로 봅니다.
+
+**풀이 노트**에는 키보드나 펜으로 적고 마지막 획을 되돌릴 수 있습니다. 노트는 현재 탭의 메모리에만 있습니다. 새 학습을 시작하거나 창을 닫기 전에 문항별로 PNG를 저장하세요. 모의고사 인쇄 시 펼쳐 둔 교사용 해설은 제외됩니다.
+
+기출 풀이에서는 문자 누락 가능성과 개수 제한을 표시합니다. 번호와 배점이 인식된 한국어 문항 중 미표시 번호도 알려 줍니다. 누락 목록도 원본과 대조하세요.
 
 | 하고 싶은 일 | 웹에서 고를 모드 | 결과 |
 |---|---|---|

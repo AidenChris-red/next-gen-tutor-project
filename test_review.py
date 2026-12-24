@@ -122,3 +122,61 @@ class Recall(unittest.TestCase):
         data = web.handle(req)
         self.assertEqual(data["cards"][0]["page"], 2)
         self.assertNotIn("생물학", str(data))
+
+
+class StudyDesk(unittest.TestCase):
+    def test_repeated_answers_use_another_noun_when_available(self):
+        from ngt import material
+
+        selection = material.scope(material.read("examples/mechanics.md"), "1-2")
+        cards = study.cards(selection)
+        self.assertEqual(len(cards), 6)
+        self.assertEqual(len({card.answer for card in cards}), 6)
+        for card in cards:
+            self.assertEqual(card.prompt.replace("_____", card.answer), card.quote)
+            self.assertIn(card.quote, selection[card.page])
+
+    def test_attempt_must_include_both_roots(self):
+        req = {"problem": "x^2=4", "level": "advanced", "lang": "ko", "answer": "2"}
+        self.assertIn("오답", web.calculate(req)["steps"])
+
+    def test_hint_does_not_grade(self):
+        req = {
+            "problem": "2*x=84",
+            "level": "beginner",
+            "lang": "ko",
+            "hint": "yes",
+            "answer": "42",
+        }
+        result = web.calculate(req)["steps"]
+        self.assertNotIn("42", result)
+        self.assertNotIn("정답", result)
+
+    def test_preview_rejects_invalid_range_and_format(self):
+        with patch("ngt.web.subprocess.run") as worker:
+            for page, data in [("0", "JVBERi0="), ("301", "JVBERi0="), ("1", "YWJj")]:
+                with self.assertRaises(web.InputError):
+                    web.render_page({"page": page, "data": data})
+            worker.assert_not_called()
+
+    def test_restricted_or_unknown_permissions_block_raster(self):
+        from ngt.pdftext import preview
+
+        for flags in [b"Encrypted: yes (print:yes copy:no)", b""]:
+            with patch("ngt.pdftext.subprocess.run") as run:
+                run.return_value.stdout = flags
+                with self.assertRaises(ValueError):
+                    preview(b"%PDF-", 1)
+                run.assert_called_once()
+
+    def test_worker_timeout_safe_message(self):
+        import subprocess
+
+        with (
+            patch(
+                "ngt.web.subprocess.run",
+                side_effect=subprocess.TimeoutExpired("private", 12),
+            ),
+            self.assertRaisesRegex(web.InputError, "Poppler"),
+        ):
+            web.render_page({"page": "1", "data": "JVBERi0="})

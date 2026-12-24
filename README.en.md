@@ -6,7 +6,15 @@ Select pages from lecture material, build a retrieval practice sheet and check s
 
 [Real exam evaluation](docs/EXAMS.md) · [Contributing](CONTRIBUTING.md) · [Example solutions](examples/solutions/solutions.pdf)
 
-![Recall and cited feedback in the local study desk](docs/recall.png)
+![Local study desk with the mechanics exercise and pen pad](docs/recall.png)
+
+[Mobile view](docs/mobile.png) · [A4 student PDF](examples/print/student.pdf) · [Teacher PDF](examples/print/teacher.pdf)
+
+Start with the exercise on the first page. Open **교재 보기** to review the source and enter `x² − 9 = 0` with `-3,3` in the calculator. Original PDF zoom needs Poppler's pdfinfo and pdftoppm. PPTX displays extracted text. The controls are in Korean. Choose English for generated instructions and feedback.
+
+Type or draw in the notebook, undo a stroke and download each note as a PNG before starting another activity or closing the tab. Notes live in tab memory. Printing a mock exam hides the teacher section even if expanded.
+
+Exam reports flag missing symbols, truncated output and possible omissions among Korean items with readable numbers and point markers. Compare against the original for completeness.
 
 ## Run from the repository root
 

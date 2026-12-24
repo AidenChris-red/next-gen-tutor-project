@@ -3,6 +3,7 @@
 import re
 from html import escape
 from io import BytesIO
+from pathlib import Path
 
 
 def chart(rows):
@@ -24,7 +25,7 @@ def chart(rows):
     return buf.getvalue()
 
 
-def render(lines, fmt, stats=()):
+def render(lines, fmt, stats=(), *, role=""):
     title, *body = lines
     table = (
         [("ID", "Hits", "Attempts", "Streak")]
@@ -82,22 +83,19 @@ def render(lines, fmt, stats=()):
 
     from weasyprint import HTML
 
-    html = """<style>@page{size:A4;margin:20mm;@bottom-right{content:counter(page);color:#00796b}}
- body{font:11pt/1.65 'Noto Sans CJK KR',sans-serif;color:#173553;overflow-wrap:anywhere}
- h1{font-size:21pt;border-bottom:3px solid #008578;padding-bottom:12px}
- section{break-inside:avoid;margin-bottom:14pt}p{break-inside:avoid;margin:0 0 6pt}p:first-of-type{color:#00796b;font-weight:bold}
- table,img{width:100%}td{border-bottom:1px solid #accecd;padding:5px}</style>"""
-    html += (
-        "<h1>"
-        + escape(title)
-        + "</h1>"
-        + "".join(
-            "<section>"
-            + "".join("<p>" + escape(s) + "</p>" for s in group)
-            + "</section>"
-            for group in groups
-        )
-    )
+    css = Path(__file__).with_name("print.css").read_text(encoding="utf8")
+    sections = []
+    for index, group in enumerate(groups):
+        if not group:
+            continue
+        rows = [escape(line) for line in group]
+        classes = ""
+        if index:
+            classes = "item student" if role == "student" else "item"
+            rows[0] = re.sub(r"^(\d+\.) ", r"<strong>\1</strong> ", rows[0])
+        paragraphs = "".join(f"<p>{row}</p>" for row in rows)
+        sections.append(f'<section class="{classes}">{paragraphs}</section>')
+    html = f"<style>{css}</style><h1>{escape(title)}</h1>" + "".join(sections)
     if graph:
         html += (
             '<img src="data:image/png;base64,' + b64encode(graph).decode() + '"><table>'
