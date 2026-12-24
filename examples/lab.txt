@@ -1,0 +1,15 @@
+# 일차원 운동
+정해진 양의 방향과 반대인 가속도에는 음의 부호를 붙인다.
+force 2 kg -3 m/s²
+energy 2 kg -3 m/s
+---
+# 실수 범위 방정식
+이차방정식에서는 제곱근의 두 부호를 모두 고려한다.
+x²-9=0
+2*x+3=0
+sin(x)=1
+---
+# Electric circuit
+Positive power denotes absorption under the passive sign convention.
+voltage 0.5 A 8 Ω
+power 4 V 0.5 A

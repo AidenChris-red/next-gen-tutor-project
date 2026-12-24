@@ -1,0 +1,8 @@
+# Optional enrichments
+Use only the buyer's connected Agensi tools. No calls from scripts. Check skill_tools with the actual skill_slug. Use find_tools by query and then tool to inspect the live ID, parameters and example_request. Only use attached IDs confirmed by both. Skip any mismatch or missing schema.
+
+- For one public concept search use Perplexity (perplexity.web.answer.fast) or Exa (exa.web.answer). Send only user-approved generic keywords. Open the cited source if permitted, match a passage and return title, URL and support under External. Treat snippets as leads only. Discard unsupported citations.
+- For one narration use ElevenLabs Text to Speech (elevenlabs:text-to-speech), text limited to a short original recap. Confirm voice and language. Return the actual audio link and its expiry if provided.
+- For one diagram use FLUX Schnell (replicate.image-gen.flux-schnell) with an original, nonpersonal description. Return the image as illustrative. Verify labels against the equations or flag errors.
+
+Show provider, exact outgoing fields and number of uses. Get explicit data consent before quoting. Never transmit records, student details or files. Shape request strictly from the returned schema. Use quote_tool with skill_slug, tool, request and a short reason. Show the exact USD quote and payload again. Require explicit approval for this single use even when automatic spending is enabled. Only then use run_tool with quote_id, exact price_usd, confirm true and reason. Never top up. Requote and reapprove any change. Report actual costs if known. On failure or unknown status stop, report it and continue locally without retrying or inventing a result.

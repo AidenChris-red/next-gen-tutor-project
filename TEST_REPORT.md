@@ -1,0 +1,27 @@
+# 검증 보고서
+
+Linux x86_64, Python 3.12.14, Chromium, 한글 Noto CJK 글꼴이 있는 환경에서 실행했습니다. 기준 17ee36e에서 원본 테스트 4개가 통과했습니다. 별도 가상환경을 만들어 requirements.lock으로 재설치했습니다.
+
+|실행|관찰 결과|
+|---|---|
+|python -m pip check|No broken requirements found|
+|python -m unittest -v|기존 4개 및 신규 75개, 총 79개 통과. 마지막 재실행 3.576초|
+|ruff check ngt checks test_product.py package_skill.py|통과. 개발 환경의 Ruff 0.17.8 사용|
+|python -m ngt web 후 별도 터미널에서 python checks/browser.py|375×900, 1280×900 모두 통과. 테스트용 Playwright와 /usr/bin/chromium 사용|
+|python package_skill.py 및 unzip -t next-gen-tutor.zip|6개 텍스트 파일 정상. 독립 임시 폴더에서 scripts/check.py 실행 통과|
+
+웹 테스트는 자료 선택, 범위 초과 오류, 2쪽 내용 포함과 1쪽 내용 제외, 가로 넘침, PDF 다운로드 헤더, 별도 교재의 검산 결과와 교사용 접힘을 확인했습니다. 웹은 로컬 전용이며 테스트 서버는 종료했습니다.
+
+CLI는 새 환경에서 tutor.py, study, lookup, worked, solve, practice, train 및 coach를 실행했습니다. 테스트용 홈으로 격리해 오답과 재시도 후 1/2, 50%, 연속 1회를 확인했고 history show로 PDF를 내보낸 뒤 delete로 DB 부재를 확인했습니다. 외부 도구는 모의 구현으로 스키마, 전송 거부, 지출 거부, 가격, 시간 초과와 인용 대조를 확인했습니다.
+
+## 발견과 재검증
+
+1. 첫 통합 실행 72개 중 오류 1건, 실패 1건. 기본 PPTX의 printerSettings 바이너리를 거부해 해당 경로의 번호 있는 설정 파일만 허용했습니다. Python Fraction과 SymPy Rational 집합 비교에서 -1/2를 오채점해 Rational로 통일했습니다. 72개 재통과 후 추가 7개도 통과했습니다.
+2. PDF 출력에서 문항과 풀이가 쪽 경계로 분리되어 문항별 묶음을 적용했습니다. pdftoppm으로 재렌더링해 examples/worked/teacher.pdf 한 쪽에 네 문항과 단위·분수·근호가 표시되는 것을 확인했습니다. examples/progress.pdf의 한글, 표 및 33%, 75%, 100% 막대도 확인했습니다. DOCX는 python-docx로 본문, 표와 내장 그림을 읽었습니다. 실제 MS Word 인쇄는 확인하지 못했습니다.
+3. 외부 문서로부터 실행하지 않는 입력 처리, 손상 PDF/PPTX, 스캔에 해당하는 무텍스트 PDF, UTF-8, 시간 초과, 잘못된 범위와 출처 대조를 검사했습니다. 네트워크 차단이나 완전한 악성 파일 안전성을 보증하는 검사는 아닙니다.
+
+## 제출 후보
+
+ZIP SHA-256은 379e0f3ba553f6c61827d884f5198f534c2d59367cfe3f7c97b9d48a42496e6f 입니다. 허용 목록으로만 구성하고 UTF-8, 단일 SKILL.md, frontmatter 시작, 원본 LICENSE, 파일별 20 KB 상한, 키·이메일 패턴 및 원본 바이트 일치를 확인했습니다. 자동 패턴 검사는 보조 수단입니다. 직접 작성한 예문만 포함했습니다.
+
+공개 MCP tools/list 조회 성공, find_tools 로그인 요구. 판매자 도구 설정, 실제 제공자 요청 규격, 비용, 낭독·시각화와 검색 인용의 실서비스 품질, Agensi 보안 스캔과 사람 검토는 검증되지 않았습니다. 결제나 제출은 없었습니다.

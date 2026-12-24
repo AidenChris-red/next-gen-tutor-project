@@ -1,0 +1,29 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Next Gen Tutor · Study desk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f0;color:#163d38;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:32px 5%}header,nav,.pair{display:flex;justify-content:space-between;gap:14px;align-items:center}
+header{padding-bottom:20px;border-bottom:1px solid #c8d6cf}strong{font-size:19px}small{color:#446661}h1{font-size:clamp(26px,4vw,42px);letter-spacing:-.045em;margin:32px 0 4px}p{margin:0 0 24px}
+article{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:20px}
+section,fieldset{border:1px solid #d8ded7;background:white;border-radius:18px;padding:24px;margin:0;min-width:0}
+label{display:block;margin-bottom:15px;flex:1;min-width:0;font-size:14px;font-weight:600}
+input,select,button,a{width:100%;border:1px solid #bdd0c7;border-radius:9px;background:white;padding:11px;color:inherit;font:inherit;margin-top:6px}
+button,a{display:block;background:#006454;color:white;cursor:pointer;text-align:center;text-decoration:none;border:none}button:hover,a:hover{background:#004438}
+button:disabled{opacity:.5}input[type=file]{background:#edf6ee;border:1px dashed #80a899}h2{font-size:18px;margin:0 0 16px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:410px;overflow:auto}progress{width:100%;accent-color:#006454}#status{color:#824320;margin:10px 0}details{margin-top:18px}summary{cursor:pointer}output{display:block}
+@media(max-width:740px){article{display:block}section{margin-top:14px}fieldset,section{padding:17px}header{flex-wrap:wrap}.pair{flex-wrap:wrap}.pair label{min-width:115px}}
+</style>
+<main><header><strong>◈ Next Gen Tutor</strong><small>2.0　/　Local only</small></header>
+<h1>시험 범위로 만드는 학습지</h1><p>Study desk　·　파일은 이 컴퓨터에서만 처리됩니다.</p>
+<article><fieldset id="controls">
+<label>01　강의자료 / Material<input id="file" type="file" accept=".txt,.md,.markdown,.pdf,.pptx"></label>
+<label>02　범위 / Pages<input id="pages" value="all" placeholder="1,3-5"></label>
+<label>핵심어 / Filter<input id="focus" maxlength="80" placeholder="선택 사항 / Optional"></label>
+<div class="pair"><label>03　학습 / Mode<select id="mode"><option value="worked">검산 STEM</option><option value="lookup">검색 Find</option><option selected value="quiz">퀴즈 Quiz</option><option value="notes">노트 Notes</option><option value="exam">모의고사 Exam</option></select></label>
+<label>수준 / Level<select id="level"><option value="beginner">입문 Basic</option><option value="intermediate">중급 Mid</option><option value="advanced">심화 High</option></select></label></div>
+<div class="pair"><label>언어 / Labels<select id="lang"><option value="ko">한국어</option><option value="en">English</option></select></label>
+<label>최대 / Max<input type="number" id="count" value="6" min="1" max="50"></label>
+<label>형식 / File<select id="format"><option>pdf</option><option>docx</option><option>md</option></select></label></div>
+<button id="go" disabled>학습지 만들기　 Generate →</button></fieldset>
+<section><h2>미리보기 / Preview</h2><progress id="bar" value="0" max="3"></progress>
+<output id="status">PDF · PPTX · TXT · MD / 10 MiB</output><div id="result"></div></section></article></main>
+<script src="/app.js"></script></html>

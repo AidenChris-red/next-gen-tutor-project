@@ -1,0 +1,150 @@
+from argparse import ArgumentParser
+from pathlib import Path
+
+from . import lesson, material, practice, stem, study
+from .history import History
+from .render import render
+
+
+def main():
+    p = ArgumentParser(prog="python -m ngt")
+    sub = p.add_subparsers(dest="command", required=True)
+    for cmd in (
+        "study",
+        "coach",
+        "lookup",
+        "worked",
+        "solve",
+        "practice",
+        "train",
+        "history",
+        "web",
+    ):
+        a = sub.add_parser(cmd)
+        if cmd == "web":
+            continue
+        a.add_argument("--lang", choices=["ko", "en"], default="ko")
+        if cmd not in ("lookup", "history"):
+            a.add_argument("--level", choices=stem.LEVELS, default="beginner")
+        if cmd in ("study", "coach", "practice", "worked", "lookup"):
+            a.add_argument("--count", type=int, default=6)
+        if cmd not in ("train", "coach"):
+            a.add_argument("--out", type=Path)
+            a.add_argument("--format", choices=["md", "pdf", "docx"], default="md")
+        if cmd in ("study", "coach", "worked", "lookup"):
+            a.add_argument("file")
+            a.add_argument("--pages", default="all")
+        if cmd == "lookup":
+            a.add_argument("query")
+        if cmd in ("study", "coach"):
+            a.add_argument("--focus", default="")
+            a.add_argument("--review", action="store_true")
+        if cmd == "study":
+            a.add_argument("--mode", choices=["quiz", "notes", "exam"], default="quiz")
+        if cmd in ("coach", "train"):
+            a.add_argument(
+                "--save",
+                action="store_true",
+                help="동의 후 로컬 기록 / consent to local progress storage",
+            )
+        if cmd == "solve":
+            a.add_argument("problem")
+            a.add_argument("--hint", action="store_true")
+            a.add_argument("--answer")
+        if cmd in ("practice", "train"):
+            a.add_argument("model", choices=stem.MODELS)
+        if cmd == "history":
+            a.add_argument("action", choices=["show", "delete"])
+    args = p.parse_args()
+    try:
+        run(args)
+    except (ValueError, OSError, EOFError) as e:
+        p.error(str(e))
+
+
+def run(a):
+    if a.command == "web":
+        from .web import serve
+
+        return serve()
+    history = History()
+    stats = []
+    if a.command == "solve":
+        docs = {
+            "solution": stem.solve(
+                a.problem, a.level, a.lang, a.hint, a.answer
+            ).splitlines()
+        }
+    elif a.command == "history":
+        if a.action == "delete":
+            return history.delete()
+        stats = history.rows()
+        docs = {
+            "progress": [
+                "복습 우선순위" if a.lang == "ko" else "Review priority",
+                f"{sum(r[2] for r in stats)} / {sum(r[1] for r in stats)}",
+            ]
+        }
+    elif a.command == "train":
+        return practice.train(
+            a.model,
+            a.level,
+            a.lang,
+            save=(lambda k, ok: history.record(k, ok, consent=True))
+            if a.save
+            else None,
+        )
+    elif a.command == "practice":
+        docs = practice.exercise(a.model, a.level, a.lang, a.count)
+    elif a.command in ("lookup", "worked"):
+        selected = material.scope(material.read(a.file), a.pages)
+        docs = (
+            lesson.worked(selected, a.level, a.lang, a.count)
+            if a.command == "worked"
+            else lesson.lookup(selected, a.query, a.lang, a.count)
+        )
+    else:
+        selected = material.scope(material.read(a.file), a.pages)
+        priority = (
+            [key for key, n, h, streak in history.rows() if streak < 2]
+            if a.review
+            else []
+        )
+        if a.command == "coach":
+            if not 1 <= a.count <= 50:
+                raise ValueError("count: 1–50")
+            pool = study.cards(selected, a.level, a.focus)
+            if not pool:
+                raise ValueError("no usable sentences")
+            rank = {k: i for i, k in enumerate(priority)}
+            pool.sort(key=lambda c: rank.get(c.key, len(rank)))
+            return study.coach(
+                pool[: a.count],
+                a.lang,
+                a.level,
+                save=(lambda k, ok: history.record(k, ok, consent=True))
+                if a.save
+                else None,
+            )
+        docs = study.pack(selected, a.mode, a.level, a.lang, a.count, a.focus, priority)
+    if not a.out:
+        for role, lines in docs.items():
+            print(role, *lines, sep="\n")
+        for k, n, h, s in stats:
+            print(k, f"{h}/{n}", f"{h / n:.0%}", s)
+        return
+    a.out.mkdir(parents=True, exist_ok=True)
+    outputs = {
+        a.out / (role + "." + a.format): render(lines, a.format, stats)
+        for role, lines in docs.items()
+    }
+    if any(path.exists() for path in outputs):
+        raise ValueError("새 출력 폴더 필요 / choose a new output folder")
+    for path, data in outputs.items():
+        with path.open("xb") as f:
+            f.write(data)
+        print(path)
+
+
+if __name__ == "__main__":
+    main()
