@@ -61,7 +61,7 @@ python package_skill.py --check
 | 식과 계산 확인 | 검산 | 지원하는 수식의 풀이 및 검산 |
 | 실제 시험지 분석 | 기출 풀이 Beta | 인식한 유형의 풀이와 가정, 검산 상태 |
 
-기존 개발 167문항은 43개 일치, 기존 수능 회귀 표본은 2/18에서 5/18이 됐습니다. 두 번째 독립 표본은 **2/36 정답, 34/36 미풀이**입니다. [평가 근거](TEST_REPORT.md)를 확인하세요. [스킬 ZIP](next-gen-tutor.zip)은 별도 검토 후보입니다. 구매자 에이전트 설치와 판매 심사는 미검증입니다.
+기존 개발 167문항은 43개 일치, 기존 수능 회귀 표본은 2/18에서 5/18이 됐습니다. 기존 36문항을 개발에 사용해 2개에서 13개로 개선했습니다. 새 독립 표본은 **6/54 정답, 오답 0개, 보류 48개**입니다. 아직 고난도 시험 전체를 자동으로 풀 수 없습니다. [평가 근거](TEST_REPORT.md)를 확인하세요. [스킬 ZIP](next-gen-tutor.zip)은 별도 검토 후보입니다. 구매자 에이전트 설치와 판매 심사는 미검증입니다.
 
 ## 시작하기
 
@@ -185,3 +185,17 @@ python -m checks.columns
 ~~~
 
 사용자 자료 통계에는 파일을 만들지 않는 첫 번째 명령만 사용하세요. 저장이 허용된 자체 자료에서 `scan`을 쓰면 [검토 예시](docs/columns.png)처럼 단 구분선은 파란색, 문항 후보는 보라색, 저신뢰 단어는 주황색으로 표시됩니다. layout.json의 reading은 원본 단어 인덱스, 읽는 순서와 후보 범위를 기록합니다. 공통 조건과 표가 다른 단에 있을 수 있으므로 각 범위는 사람이 확인해야 합니다.
+
+### 한국어 수식과 보류 사유 확인
+
+~~~bash
+python -m ngt exam examples/relations-ko.txt --count 5
+python -m ngt inspect examples/relations-ko.txt --page 1 --item 5
+python -m ngt inspect examples/scan.pdf --page 1 --coordinates
+~~~
+
+[예제 문제](examples/relations-ko.txt) · [해설 PDF](examples/relations/solutions.pdf) · [Word 수식](examples/relations/solutions.docx)
+
+5번은 접점이 곡선 위에 없어 계산을 보류합니다. 수열에서 첨자 전체는 `a_{n+1}`처럼 중괄호로 묶습니다. `--coordinates`는 두 단으로 편집된 한국어 디지털 PDF의 글자 묶음별 위치와 문항별 행 번호를 로컬에서 출력합니다. 스캔처럼 텍스트 층이 없는 문서는 OCR 검토가 필요합니다. 원문이 포함된 출력을 공유하지 마세요.
+
+`--columns`는 기본 단일 블록과 자동 단 분석을 문항마다 대조합니다. 문항 후보가 없으면 희소 텍스트 모드를 시도합니다. 숫자 선택지 후보는 로컬 Noto CJK 글꼴이 있을 때만 비교합니다. `comparison`이 agree여도 검토가 필요합니다. 단계별 첨삭에서 `| -(3x)`는 양변에서 3x를 뺀다는 뜻입니다. `| /(x)`처럼 나누는 식이 해에서 0이 되는 경우는 따로 검토합니다.

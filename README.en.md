@@ -94,7 +94,7 @@ Import cards.tsv into Anki as plain text with tab separation. The exam beta reco
 
 ## Reliability and review
 
-Development matches were 43/167. The previous 18-question regression set went from 2 to 5 matches. On the second independent sample **2/36 matched and 34 were unanswered**. See the [test report](TEST_REPORT.md).
+Development matches were 43/167. The previous 18-question regression set went from 2 to 5 matches. After moving the previous 36 items into development, matches increased from 2 to 13. On 54 separate KICE items, **6 matched, 0 were wrong and 48 were held**, up from 2 matches. Automatic grading across a full exam remains unvalidated. See the [test report](TEST_REPORT.md).
 
 ~~~bash
 python -m ngt exam examples/transfer.txt --lang en --count 7
@@ -112,3 +112,9 @@ python -m checks.variants
 ### Two-column OCR review
 
 Add `--columns` to audit-scan for aggregate counts only or to scan for a saved review of material you are allowed to retain. The default remains single-block OCR. [Example](docs/columns.png) showing a blue gutter and purple candidate anchors. Orange boxes indicate low-confidence words. Check shared conditions and table boundaries manually. Run `python -m checks.columns` to reproduce the original layout controls.
+
+### Korean math reading
+
+Run `python -m ngt exam examples/relations-ko.txt --count 5` and `python -m ngt inspect examples/relations-ko.txt --page 1 --item 5`. The last item is intentionally inconsistent. See the [PDF](examples/relations/solutions.pdf) and [editable DOCX](examples/relations/solutions.docx). Use braces for compound indices such as `a_{n+1}`.
+
+Use `python -m ngt inspect FILE.pdf --page 1 --coordinates` for a local two-column Korean PDF review. Output includes source text and word boxes in points. Keep it private. Scans need OCR. With `--columns`, the single-block pass is compared against layout regions, with a sparse text fallback if no anchors are found. Local Noto CJK templates can suggest integer choices. Agreement still requires review. For typed algebra feedback use `| -(3x)` to subtract a polynomial on both sides. Check zero cases before dividing.

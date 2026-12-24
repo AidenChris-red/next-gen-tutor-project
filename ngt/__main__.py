@@ -13,6 +13,11 @@ def main():
     inspect.add_argument("source")
     inspect.add_argument("--page", type=int, required=True)
     inspect.add_argument("--item", type=int)
+    inspect.add_argument(
+        "--coordinates",
+        action="store_true",
+        help="Review a two-column Korean PDF page locally, including original word boxes",
+    )
     inspect.add_argument("--model")
     inspect.add_argument("--confirm-offline-rights-zero-cost", action="store_true")
     inspect.add_argument("--lang", choices=["ko", "en"], default="ko")
@@ -106,6 +111,13 @@ def run(a):
 
         from . import problem, proposal
 
+        if a.coordinates:
+            if a.model or a.item is not None:
+                raise ValueError("coordinates require page-only local review")
+            print(
+                json.dumps(material.coordinates(a.source, a.page), ensure_ascii=False)
+            )
+            return
         text = material.scope(material.read(a.source), str(a.page))[a.page]
         offset = 0
         if a.item is not None:
@@ -125,6 +137,18 @@ def run(a):
             if labels[0].start() != 0:
                 raise ValueError("check shared context")
         task = problem.structure(text, a.page, offset)
+        if not task.hold and not a.model:
+            try:
+                result, steps = problem.compute(task, a.lang)
+            except ValueError as exc:
+                print(
+                    json.dumps(
+                        {**asdict(task), "hold": str(exc) or "review"},
+                        ensure_ascii=False,
+                        indent=2,
+                    )
+                )
+                return
         print(json.dumps(asdict(task), ensure_ascii=False, indent=2))
         if a.model:
             print(
@@ -137,7 +161,6 @@ def run(a):
                 sep="\n",
             )
         elif not task.hold:
-            result, steps = problem.compute(task, a.lang)
             print(*steps, result, sep="\n")
         return
     if a.command == "proposal":

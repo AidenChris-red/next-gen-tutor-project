@@ -5,7 +5,7 @@ import hashlib
 from collections import Counter
 from pathlib import Path
 
-from .holdout import answers, evaluate, load
+from .holdout import DOCS, answers, evaluate, load
 
 GROUPS = {"development": ("jun21", "sep20"), "reserved": ("jun20", "sep19", "jun19")}
 
@@ -57,12 +57,22 @@ def triage(paths):
 
 
 def score(paths, csv):
+    expected = {
+        row["paper_sha256"]: row["key_sha256"]
+        for row in load(DOCS / "key-manifest.csv")
+        if row["group"] == "second"
+    }
+    for line in (DOCS / "reading-pairs.txt").read_text(encoding="ascii").splitlines():
+        _, paper, key = line.split()
+        expected[paper] = key
     keys = {}
     for path in paths:
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         if digest in keys:
             raise ValueError("duplicate paper")
         key_hash, table = answers(path.with_name(path.stem + "key.pdf"))
+        if expected.get(digest) != key_hash:
+            raise ValueError("unknown paper/key pair")
         keys[digest] = table
         print(path.stem, digest, key_hash)
     return evaluate(load(csv), keys)

@@ -645,3 +645,24 @@ class RelationChecks(unittest.TestCase):
             "공차가 3인 등차수열 {a_n}의 첫째항부터 제n항까지의 합을 S_n이라 하자. S_k=12,S_{k+1}=22를 만족시키는 자연수 k에 대하여 a_3k의 값을 구하시오.",
             "25",
         )
+
+    @unittest.skipUnless(
+        shutil.which("node") and shutil.which("pandoc"), "optional Word renderer"
+    )
+    def test_relation_sheet_holds_contradiction_and_exports_math(self):
+        from io import BytesIO
+        from xml.etree import ElementTree as ET
+
+        from ngt.render import render
+        from ngt.typesetting import MATH
+
+        pages = material.scope(material.read("examples/relations-ko.txt"), "1")
+        self.assertEqual(
+            [s.value for _, _, s in exam.analyze(pages)], ["-15", "12", "2", "32"]
+        )
+        lines = exam.report(pages, "ko", 5)["solutions"]
+        with ZipFile(BytesIO(render(lines, "docx", role="teacher"))) as doc:
+            xml = ET.fromstring(doc.read("word/document.xml"))
+            for tag in ("sSub", "sSup", "f", "rad"):
+                self.assertTrue(list(xml.iter(MATH + tag)), tag)
+            self.assertNotIn("Math error", "".join(xml.itertext()))

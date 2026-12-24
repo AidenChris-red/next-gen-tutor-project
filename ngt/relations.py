@@ -6,7 +6,7 @@ from fractions import Fraction
 
 import sympy as s
 
-from .advanced import integral, parse, roots, x
+from .advanced import fmt, integral, parse, roots, x
 
 INT = r"-?[0-9]{1,4}"
 NAT = r"[1-9][0-9]{0,2}"
@@ -257,7 +257,7 @@ def continuity(f, t):
             "연속이므로 좌극한과 우극한이 함수값과 같다.",
             "Continuity equates both limits to the function value.",
         ),
-        f"{forms['-']} = {forms['+']}".replace("x", "a"),
+        f"{fmt(forms['-'])} = {fmt(forms['+'])}".replace("x", "a"),
         f"a={a}, f({point})={y}",
     )
 
@@ -280,7 +280,7 @@ def series(f, t):
             "Subtract the partial sums to isolate the intervening terms.",
         ),
         f"S_(k+{g}) − S_k = {v - u}",
-        f"a_1 = {first}".replace("x", "k"),
+        f"a_1 = {fmt(first)}".replace("x", "k"),
         f"k={k}, a_1={initial}",
         t("두 구간 모두 직접 더해 확인했다.", "Checked both sums term by term."),
     )
@@ -300,7 +300,7 @@ def solve(op, f, t):
         anti = s.integrate(poly, x)
         require(s.expand(anti.diff(x) - poly) == 0)
         steps = (
-            f"F(x)={anti}",
+            f"F(x)={fmt(anti)}",
             f"F({hi}) − F({lo})",
             t("항별 적분값과 대조했다.", "Checked by termwise integration."),
         )
@@ -424,7 +424,7 @@ def solve(op, f, t):
                     "삼차식이 서로 다른 두 근을 가지려면 중근이 있다.",
                     "Two distinct cubic roots require a repeated root.",
                 ),
-                f"g'(x)={g.diff(x)}=0",
+                f"g'(x)={fmt(g.diff(x))}=0",
                 f"k ∈ {sorted(ks)}",
             )
         else:
@@ -439,7 +439,7 @@ def solve(op, f, t):
                 value = line.subs(x, int(f["target"]))
                 steps = (
                     f"f'({p})={slope}",
-                    f"y={line}",
+                    f"y={fmt(line)}",
                     t(
                         "접점에서 함수값과 기울기가 모두 일치한다.",
                         "Checked value and slope at contact.",

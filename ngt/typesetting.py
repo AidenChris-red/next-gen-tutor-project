@@ -187,6 +187,46 @@ def fragments(line):
             + "}",
         )
         return
+    # Complete lines produced by the relation solver. Keep the source alongside
+    # the typeset form so the renderer can show the original on any error.
+    radius = re.fullmatch(r"R=√\(([0-9]+\+[0-9]+)\)=([0-9]+)", line)
+    if radius:
+        yield line, rf"R=\sqrt{{{radius[1]}}}={radius[2]}"
+        return
+    point = re.fullmatch(
+        r"\(sin x, cos x\)=\((-?\d+(?:/\d+)?), (-?\d+(?:/\d+)?)\)", line
+    )
+    if point:
+        yield (
+            line,
+            rf"(\sin x,\cos x)=\left({normalize(point[1])},{normalize(point[2])}\right)",
+        )
+        return
+    if re.fullmatch(r"F\(-?\d+\) − F\(-?\d+\)", line):
+        yield line, normalize(line)
+        return
+    if line == "4(a·b)=|a+b|²−|a−b|²":
+        yield line, normalize(line)
+        return
+    if len(line) <= 200 and re.fullmatch(
+        r"a_\d+=-?\d+(?:/\d+)?(?:, a_\d+=-?\d+(?:/\d+)?)*", line
+    ):
+        yield (
+            line,
+            ", ".join(
+                "a_{" + part.split("=")[0][2:] + "}=" + normalize(part.split("=")[1])
+                for part in line.split(", ")
+            ),
+        )
+        return
+    if (
+        len(line) <= 160
+        and "a_" in line
+        and line.count("=") == 1
+        and re.fullmatch(r"(?:a_(?:n|\{n\+[12]\})|[0-9n=+-])+", line)
+    ):
+        yield line, line
+        return
     # Only unambiguous, complete algebra lines are typeset implicitly.
     match = re.fullmatch(
         r"((?:\d+\. )?(?:\[\d+\] )?(?:ℝ · )?)([0-9a-zA-Z²³^ .()+*×·±−=-]{1,95})", line

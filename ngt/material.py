@@ -19,6 +19,40 @@ def read(path):
         return parse(p.name, f.read(LIMIT + 1))
 
 
+def coordinates(path, page):
+    p = Path(path)
+    if (
+        not 1 <= page <= 300
+        or p.is_symlink()
+        or not p.is_file()
+        or p.suffix.lower() != ".pdf"
+    ):
+        raise ValueError("check PDF or page")
+    with p.open("rb") as stream:
+        data = stream.read(LIMIT + 1)
+    if not data.startswith(b"%PDF-") or len(data) > LIMIT:
+        raise ValueError("check PDF header or size")
+    try:
+        output = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                Path(__file__).with_name("pdftext.py"),
+                "--evidence",
+                str(page),
+            ],
+            input=data,
+            capture_output=True,
+            timeout=15,
+            check=True,
+        )
+        return json.loads(output.stdout)
+    except subprocess.SubprocessError:
+        raise ValueError(
+            "check PDF permissions, page and Poppler installation"
+        ) from None
+
+
 def parse(name, data):
     if (
         not re.fullmatch(
