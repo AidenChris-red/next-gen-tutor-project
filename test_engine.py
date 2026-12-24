@@ -22,6 +22,39 @@ class Engine(unittest.TestCase):
             ["-1080", "4", "-34", "3 V", "4/3", "1", "17"],
         )
 
+    def test_forward_derivatives(self):
+        for expr, expected in [
+            ("2xln(3x+1)", "0"),
+            ("sin(3x)+cos(x)", "3"),
+            ("2exp(-x)", "-2"),
+            ("xexp(x)", "1"),
+        ]:
+            task = problem.structure(f"함수 f(x)={expr}일 때, f′(0)의 값을 구하시오.")
+            self.assertEqual(problem.compute(task)[0], expected)
+
+    def test_no_domain_cancellation(self):
+        for expr in ("ln(x)-ln(x)", "ln(-1)", "sin(exp(x))", "__import__(x)"):
+            with self.assertRaises(ValueError):
+                problem.compute(
+                    problem.structure(f"함수 f(x)={expr}일 때, f′(0)의 값을 구하시오.")
+                )
+
+    def test_rational_log_and_initial(self):
+        self.assertEqual(
+            problem.compute(
+                problem.structure("log_{2}3/4+log_{2}8/3의 값을 구하시오.")
+            )[0],
+            "1",
+        )
+        self.assertEqual(
+            problem.compute(
+                problem.structure(
+                    "함수 f(x)가 f′(x)=2x, f(3)=8을 만족시킬 때, f(-1)의 값을 구하시오."
+                )
+            )[0],
+            "0",
+        )
+
     def test_constraint_at_boundary(self):
         for relation, result in [(">", "∅"), (">=", "2"), ("<=", "-2,2")]:
             self.assertEqual(

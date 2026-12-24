@@ -7,7 +7,7 @@ from itertools import pairwise
 
 import sympy as s
 
-from . import advanced, stem
+from . import advanced, differentiation, stem
 from .advanced import parse, x
 
 
@@ -57,8 +57,16 @@ POLY = r"[0-9x()+^\-]{1,55}"
 N = stem.NUMBER
 GRAMMAR = [
     (
+        "primitive",
+        rf"(?:다항)?함수f\(x\)(?:가|에대하여)f[′']\(x\)=(?P<derivative>{POLY})(?:이고,?|,)f\((?P<point>-?[0-9]{{1,4}})\)=(?P<initial>-?[0-9]{{1,5}})(?:일때|을만족시킬때|를만족시킬때|가성립할때),?(?P<goal>f\(-?[0-9]{{1,4}}\))의값을구하시오\.",
+        ("x",),
+        "real",
+        (),
+        (),
+    ),
+    (
         "log",
-        r"(?P<goal>log)_\{(?P<base>[0-9]{1,4})\}(?P<first>[0-9]{1,6})(?P<sign>[+-])log_\{(?P<other>[0-9]{1,4})\}(?P<second>[0-9]{1,6})의값을구하시오\.",
+        r"(?P<goal>log)_\{(?P<base>[0-9]{1,4})\}(?P<first>[0-9]{1,6}(?:/[1-9][0-9]{0,5})?)(?P<sign>[+-])log_\{(?P<other>[0-9]{1,4})\}(?P<second>[0-9]{1,6}(?:/[1-9][0-9]{0,5})?)의값을구하시오\.",
         (),
         "base > 1, arguments > 0",
         (),
@@ -98,7 +106,7 @@ GRAMMAR = [
     ),
     (
         "evaluate",
-        rf"(?:다항)?함수f\(x\)=(?P<function>{POLY})(?:일때,|에대하여)(?P<goal>f[′']?\(-?[0-9]{{1,4}}\))의값을구하시오\.",
+        r"(?:다항)?함수f\(x\)=(?P<function>[0-9a-z()*+^-]{1,55})(?:일때,|에대하여)(?P<goal>f[′']?\(-?[0-9]{1,4}\))의값을구하시오\.",
         ("x",),
         "real",
         (),
@@ -292,10 +300,11 @@ def compute(problem, lang="ko"):
             raise ValueError("inverse")
         return f"{value} {problem.units[-1]}", tuple(steps.splitlines()[1:])
     if op == "log":
-        base, a, b = map(int, (f["base"], f["first"], f["second"]))
+        base = int(f["base"])
+        a, b = map(Fraction, (f["first"], f["second"]))
         if base <= 1 or base != int(f["other"]) or min(a, b) <= 0:
             raise ValueError("log domain")
-        ratio = s.Rational(a, b) if f["sign"] == "-" else s.Integer(a * b)
+        ratio = s.Rational(a / b if f["sign"] == "-" else a * b)
         power = next((j for j in range(-24, 41) if s.Integer(base) ** j == ratio), None)
         if power is None or Fraction(base) ** power != Fraction(ratio):
             raise ValueError("not integral")
@@ -349,10 +358,33 @@ def compute(problem, lang="ko"):
             f"[x^{k}] ({advanced.fmt(base)})^{n}",
             f"c(0…{k}) = {coeff}",
         )
+    if op == "primitive":
+        derivative = parse(f["derivative"])
+        u, v = int(f["point"]), int(f["initial"])
+        goal = int(f["goal"][2:-1])
+        result = v + advanced.integral(derivative, u, goal)
+        primitive = s.integrate(derivative, x)
+        solution = primitive - primitive.subs(x, u) + v
+        if (
+            s.diff(solution, x) != derivative
+            or solution.subs(x, u) != v
+            or solution.subs(x, goal) != result
+        ):
+            raise ValueError("initial value check")
+        return str(result), (
+            t(
+                "초기값에 도함수의 정적분을 더합니다.",
+                "Add the definite integral of the derivative to the initial value.",
+            ),
+            f"f({goal}) = {v} + ∫[{u},{goal}] ({advanced.fmt(derivative)}) dx",
+            f"f(x) = {advanced.fmt(solution)}",
+        )
     if op == "evaluate":
-        poly = parse(f["function"])
         u = int(f["goal"].split("(")[1][:-1])
         order = int(len(f["goal"].split("(")[0]) == 2)
+        if re.search("ln|sin|cos|exp", f["function"]):
+            return differentiation.evaluate(f["function"], u, order, lang)
+        poly = parse(f["function"])
         value = s.diff(poly, x, order).subs(x, u)
         if value != s.Poly(poly.subs(x, x + u), x).nth(order):
             raise ValueError("shift")
