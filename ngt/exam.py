@@ -500,6 +500,13 @@ def analyze(selection: dict[int, str], lang: str = "ko"):
     seen = set()
     for number, page in selection.items():
         for match in NUMBERED.finditer(page):
+            # The printed score may precede a condition box or an option row.
+            tail = re.sub(r"^\[\s*\d\s*점\s*\]", "", page[match.end(2) :])
+            if re.match(
+                r"\s*(?:[①-⑤]|[〈<]\s*보기|\(\s*[가나다라마]\s*\)|\(?\s*단\s*[,，]|조건|다만|단서|단\s+)",
+                tail,
+            ):
+                continue
             try:
                 task = problem.structure(match[2], number, match.start(2))
                 if task.hold:

@@ -9,11 +9,31 @@ import re
 import shutil
 import subprocess
 import sys
+from statistics import median
 from xml.etree import ElementTree as ET
 
 # A partial mapping for the embedded Korean equation font. Unmapped symbols
 # remain visible as a warning instead of being silently dropped.
 GLYPHS = {0xE033 + i: str(i) for i in range(1, 10)}
+GLYPHS.update({0xE000 + i: chr(65 + i) for i in range(26)})
+GLYPHS.update({0xE0E5 + i: chr(97 + i) for i in range(26)})
+GLYPHS[0xE101] = "|"
+GLYPHS.update(
+    {
+        0xE049: "[",
+        0xE04A: "]",
+        0xE04D: "|",
+        0xE04F: ":",
+        0xE056: ">",
+        0xE05B: "∫",
+        0xE067: "Σ",
+        0xE09D: "α",
+        0xE09E: "β",
+        0xE0A4: "θ",
+        0xE0AC: "π",
+        0xE0AE: "σ",
+    }
+)
 GLYPHS.update(
     {
         0xE03D: "0",
@@ -23,24 +43,113 @@ GLYPHS.update(
         0xE047: "=",
         0xE048: "+",
         0xE052: ",",
-        0xE0E6: "b",
-        0xE0F8: "t",
-        0xE0FA: "v",
-        0xE0F4: "p",
-        0xE0F5: "q",
         0xE055: "<",
         0xE05C: "√",
-        0xE005: "F",
-        0xE0EA: "f",
-        0xE0FC: "x",
-        0xE0FD: "y",
-        0xE0EF: "k",
-        0xE0E5: "a",
-        0xE0F2: "n",
         0xE04B: "{",
         0xE04C: "}",
     }
 )
+
+
+def attach_symbols(lines, used, replacements):
+    """Read only complete local configurations. Keep ambiguous marks visible."""
+    words = [w for line in lines for w in line if w.get("xMax")]
+    if len(words) > 2500:
+        return
+
+    def token(w):
+        return (w.text or "").translate(GLYPHS)
+
+    boxes = {
+        w: tuple(float(w.get(k)) for k in ("xMin", "yMin", "xMax", "yMax"))
+        for w in words
+    }
+    for symbol, (left, top, right, bottom) in boxes.items():
+        kind = token(symbol)
+        if kind not in ("lim", "√", "∫", "\ue06e"):
+            continue
+        if kind == "lim":
+            limits = [
+                w
+                for w, (l, t, r, b) in boxes.items()
+                if w not in used
+                and abs(l + r - left - right) < 4
+                and 0 < t - bottom < 4
+                and b - t < 0.8 * (bottom - top)
+                and re.fullmatch(r"x→-?[0-9]{1,4}[+-]?", token(w))
+            ]
+            if len(limits) == 1:
+                replacements[symbol] = "lim_{" + token(limits[0]) + "}"
+                used.add(limits[0])
+        elif kind == "∫":
+            nearby = [
+                w
+                for w, (l, t, r, b) in boxes.items()
+                if -3 < l - right < 2
+                and top - 5 < t < bottom
+                and b - t < 0.45 * (bottom - top)
+            ]
+            if len(nearby) != 2:
+                continue
+            hi, lo = sorted(nearby, key=lambda w: boxes[w][1])
+            if (
+                boxes[hi][1] >= top
+                or boxes[lo][3] <= bottom
+                or not all(
+                    re.fullmatch("-?[0-9]{1,3}", token(w)) and w not in used
+                    for w in nearby
+                )
+            ):
+                continue
+            replacements[symbol] = f"∫_{{{token(lo)}}}^{{{token(hi)}}}"
+            used.update(nearby)
+        elif kind == "√":
+            bars = [
+                w
+                for w, (l, t, r, b) in boxes.items()
+                if token(w) == "\ue06d" and abs(l - right) < 2 and abs(t - top) < 3
+            ]
+            if len(bars) != 1:
+                continue
+            bar = bars[0]
+            end = boxes[bar][2]
+            inside = [
+                w
+                for w, (l, t, r, b) in boxes.items()
+                if w not in (symbol, bar) and left <= l < end and top - 3 <= t < bottom
+            ]
+            if len(inside) != 1 or bar in used or inside[0] in used:
+                continue
+            arg = inside[0]
+            l, _t, r, b = boxes[arg]
+            if (
+                abs(l - right) < 2
+                and abs(r - end) < 2
+                and b > top + 7
+                and re.fullmatch("[0-9]{1,4}|[a-z]", token(arg))
+            ):
+                replacements[symbol] = f"√({token(arg)})"
+                used.update([bar, arg])
+        else:
+            bases = [
+                w
+                for w, (l, t, r, b) in boxes.items()
+                if abs(r - right) < 2
+                and 2 < t - top < 7
+                and re.fullmatch("[a-z]|[A-Z]{2}", token(w))
+            ]
+            bars = [
+                w
+                for w, (l, t, r, b) in boxes.items()
+                if token(w) == "\ue06d" and abs(t - top) < 1 and abs(r - right) < 2
+            ]
+            if (
+                len(bases) == len(bars) == 1
+                and abs(boxes[bases[0]][0] - boxes[bars[0]][0]) < 2
+                and not used.intersection(bases + bars)
+            ):
+                replacements[bases[0]] = "vec(" + token(bases[0]) + ")"
+                used.update([bars[0], symbol])
 
 
 def restore_layout(page):
@@ -49,8 +158,15 @@ def restore_layout(page):
     isolated = []
     for line in lines:
         words = line.findall("{*}word")
-        if len(words) == 1 and words[0].get("xMax"):
-            word = words[0]
+        if len(words) > 1 and not all(
+            (w.text or "").translate(GLYPHS) in ("(", ")")
+            or (w.text or "").translate(GLYPHS).isdigit()
+            for w in words
+        ):
+            continue
+        for word in words:
+            if not word.get("xMax"):
+                continue
             val = (word.text or "").translate(GLYPHS)
             if re.fullmatch(r"\d{1,5}|[pq]", val):
                 isolated.append((word, val))
@@ -58,18 +174,21 @@ def restore_layout(page):
         return {}
     used = set()
     replacements = {}
+    attach_symbols(lines, used, replacements)
     for line in lines:
         for w in line.findall("{*}word"):
             if not w.get("xMax"):
                 continue
+            if w in used or w in replacements:
+                continue
             token = (w.text or "").translate(GLYPHS)
             right, top, bottom = (float(w.get(k)) for k in ("xMax", "yMin", "yMax"))
-            if token.endswith(("x", "a", "t", ")")):
+            if token.endswith(("x", "y", "a", "t", "n", "k", ")")):
                 candidates = [
                     (u, v)
                     for u, v in isolated
                     if v.isdigit()
-                    and 0 <= float(u.get("xMin")) - right < 2
+                    and -0.8 <= float(u.get("xMin")) - right < 2
                     and 3 < bottom - float(u.get("yMax")) < 8
                     and float(u.get("yMax")) - float(u.get("yMin"))
                     < 0.85 * (bottom - top)
@@ -129,8 +248,53 @@ def restore_layout(page):
     return {**replacements, **dict.fromkeys(used, "")}
 
 
-def korean_page(page: ET.Element) -> str:
+def visual_rows(page):
+    """Merge disjoint fragments on one baseline before attaching delimiters."""
+    mid = float(page.attrib["width"]) / 2
+    rows = [[], []]
+
+    def baseline(line):
+        if len(line) == 1 and (line[0].text or "").translate(GLYPHS) == "∫":
+            return (float(line[0].get("yMax")) + float(line[0].get("yMin"))) / 2 + 5.5
+        return (
+            median(float(w.get("yMax")) for w in line)
+            if len(line)
+            else float(line.get("yMin"))
+        )
+
+    for line in sorted(page.findall(".//{*}line"), key=baseline):
+        if not len(line):
+            continue
+        col = rows[int(float(line.get("xMin")) >= mid)]
+        if col and abs(baseline(line) - baseline(col[-1])) < 3:
+            previous = col[-1]
+            words = list(previous) + list(line)
+            if all(w.get("xMax") for w in words):
+                words.sort(key=lambda w: float(w.get("xMin")))
+                existing = set(previous)
+                if all(
+                    float(u.get("xMax")) <= float(v.get("xMin"))
+                    or (u in existing) == (v in existing)
+                    for u, v in itertools.pairwise(words)
+                ):
+                    previous[:] = words
+                    previous.set("xMin", words[0].get("xMin"))
+                    previous.set(
+                        "yMin",
+                        str(min(float(previous.get("yMin")), float(line.get("yMin")))),
+                    )
+                    continue
+        col.append(ET.Element("line", line.attrib))
+        col[-1].extend(line)
+    result = ET.Element("page", page.attrib)
+    for col in rows:
+        result.extend(sorted(col, key=lambda line: float(line.get("yMin"))))
+    return result
+
+
+def korean_page(page: ET.Element, *, evidence=None) -> str:
     """Restore two-column reading order and raised integer powers of x."""
+    page = visual_rows(page)
     restored = restore_layout(page)
     columns = [[], []]
     mid = float(page.attrib["width"]) / 2
@@ -144,7 +308,7 @@ def korean_page(page: ET.Element) -> str:
                 continue
             if (
                 last is not None
-                and tokens[-1].endswith(("x", "a", "t", ")"))
+                and tokens[-1].endswith(("x", "y", "a", "t", "n", "k", ")"))
                 and value.isdigit()
             ):
                 height = float(word.get("yMax")) - float(word.get("yMin"))
@@ -167,27 +331,103 @@ def korean_page(page: ET.Element) -> str:
                 tokens[-1] += "_{" + value + "}"
                 last = word
                 continue
-            if value == "a":
+            if value in ("a", "S"):
                 baseline = float(word.get("yMin"))
             elif (
                 tokens
-                and (tokens[-1] == "a" or tokens[-1].startswith("a_"))
+                and (tokens[-1] in ("a", "S") or tokens[-1].startswith(("a_", "S_")))
                 and re.fullmatch(r"[0-9nk+]+", value)
                 and float(word.get("yMin")) > baseline + 3
             ):
-                if tokens[-1] == "a":
+                if tokens[-1] in ("a", "S"):
                     tokens[-1] += "_"
                 tokens[-1] += value
                 last = word
                 continue
             tokens.append(value)
             last = word
+        col = int(float(line.attrib["xMin"]) >= mid)
+        tokens = [
+            re.sub(r"^([aS])_([nk]\+[0-9]+)$", r"\1_{\2}", token) for token in tokens
+        ]
+        if evidence is not None:
+            evidence.append(
+                {
+                    "column": col,
+                    "text": re.sub(r"[\ue000-\uf8ff]", "�", " ".join(tokens)),
+                    "words": [
+                        {
+                            "text": (w.text or "").translate(GLYPHS),
+                            "box": [
+                                float(w.get(k))
+                                for k in ("xMin", "yMin", "xMax", "yMax")
+                            ],
+                        }
+                        for w in line
+                        if w.get("xMax")
+                    ],
+                }
+            )
         if not tokens:
             continue
-        col = int(float(line.attrib["xMin"]) >= mid)
         columns[col].append((float(line.attrib["yMin"]), " ".join(tokens)))
     text = "\n".join(value for col in columns for _, value in sorted(col))
     return re.sub(r"[\ue000-\uf8ff]", "�", text)
+
+
+def page_evidence(page):
+    """Return review-only item/line/word links in PDF points, including detached marks."""
+    rows = []
+    korean_page(page, evidence=rows)
+    items = []
+    current = None
+    for i, row in enumerate(rows):
+        text = "".join(row["text"].split())
+        start = re.match(r"^([0-9]{1,3})\.(?!\d{2}\.)", text)
+        if start:
+            current = {
+                "label": start[1],
+                "column": row["column"],
+                "lines": [],
+                "parts": [],
+                "status": "review",
+            }
+            items.append(current)
+        if not current or row["column"] != current["column"]:
+            continue
+        current["lines"].append(i)
+        for marker in re.finditer(r"\([가나다라마]\)|[<〈]보기[>〉]|[①-⑤]", text):
+            current["parts"].append(
+                {"line": i, "marker": marker[0], "offset": marker.start()}
+            )
+    return {
+        "rows": rows,
+        "items": items,
+        "width": float(page.get("width")),
+        "status": "unverified",
+    }
+
+
+def inspect_page(data, number):
+    if not (
+        1 <= number <= 300
+        and data.startswith(b"%PDF-")
+        and len(data) <= 32 * 1024 * 1024
+    ):
+        raise ValueError("check PDF and page")
+    check_permissions(data)
+    raw = subprocess.run(
+        ["pdftotext", "-bbox-layout", "-f", str(number), "-l", str(number), "-", "-"],
+        input=data,
+        capture_output=True,
+        timeout=6,
+        check=True,
+    ).stdout
+    root = ET.fromstring(raw)
+    page = root.find(".//{*}page")
+    if page is None or len(page.findall(".//{*}word")) > 4000:
+        raise ValueError("check page density")
+    return {"page": number, **page_evidence(page)}
 
 
 def check_permissions(data: bytes) -> None:
@@ -280,7 +520,13 @@ if __name__ == "__main__":
 
         resource.setrlimit(resource.RLIMIT_AS, (768 << 20, 768 << 20))
         resource.setrlimit(resource.RLIMIT_CPU, (10, 10))
-    if len(sys.argv) == 3 and sys.argv[1] == "--page":
+    if len(sys.argv) == 3 and sys.argv[1] == "--evidence":
+        print(
+            json.dumps(
+                inspect_page(sys.stdin.buffer.read((32 << 20) + 1), int(sys.argv[2]))
+            )
+        )
+    elif len(sys.argv) == 3 and sys.argv[1] == "--page":
         sys.stdout.buffer.write(preview(sys.stdin.buffer.read(), int(sys.argv[2])))
     else:
         print(json.dumps(read_pdf(sys.stdin.buffer.read())))

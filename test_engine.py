@@ -509,3 +509,139 @@ class ReadingOrder(unittest.TestCase):
                 sorted(i for r in data["reading"]["lines"] for i in r["words"]),
                 list(range(len(data["words"]))),
             )
+
+
+class SourceReading(unittest.TestCase):
+    def test_bounds_and_fragment_order(self):
+        from xml.etree import ElementTree as ET
+
+        from ngt.pdftext import korean_page, page_evidence
+
+        page = ET.Element("page", width="400")
+        for x, y, w, h, word in [
+            (52, 41, 15, 11, "dx"),
+            (10, 41, 10, 12, "7."),
+            (24, 36, 12, 22, "∫"),
+            (37, 34, 6, 7, "3"),
+            (34, 54, 7, 7, "-2"),
+            (42, 41, 8, 11, "x"),
+            (10, 86, 20, 10, "(가)"),
+            (10, 108, 24, 12, "〈보기〉"),
+            (10, 128, 20, 10, "①"),
+            (205, 35, 20, 11, "8."),
+        ]:
+            line = ET.SubElement(page, "line", xMin=str(x), yMin=str(y))
+            ET.SubElement(
+                line, "word", xMin=str(x), xMax=str(x + w), yMin=str(y), yMax=str(y + h)
+            ).text = word
+        self.assertIn("7. ∫_{-2}^{3} x dx", korean_page(page))
+        result = page_evidence(page)
+        self.assertEqual([item["column"] for item in result["items"]], [0, 1])
+        self.assertEqual(
+            [p["marker"] for p in result["items"][0]["parts"]],
+            ["(가)", "〈보기〉", "①"],
+        )
+        self.assertEqual(sum(len(r["words"]) for r in result["rows"]), 10)
+
+    def test_confidence_cannot_override_conflict(self):
+        from ngt.layout import compare_readings
+
+        region = {"box": [1, 1, 100, 80], "lines": [0]}
+        reading = {"lines": [{"words": [0]}], "regions": [region]}
+        token = {"confidence": 99, "text": "x>7", "box": [12, 3, 24, 12]}
+        compare_readings(reading, [token], [{**token, "text": "x≥7"}])
+        self.assertEqual(region["comparison"], "different")
+        self.assertEqual(region["status"], "review")
+        compare_readings(reading, [token], [token])
+        self.assertEqual(region["comparison"], "agree")
+        self.assertEqual(region["status"], "review")
+
+    def test_supplement_after_score(self):
+        for extra in ["단, n은 홀수이다.", "(가) 조건을 추가한다.", "① 6 ② 9"]:
+            self.assertFalse(
+                list(exam.analyze({1: "5. 6C2의 값을 구하시오. [2점]\n" + extra}))
+            )
+
+    def test_invalid_division_preserves_answer(self):
+        report = assess("x²=0", "x=0 | /(x)")
+        self.assertEqual(
+            (report.first, report.category, report.score), (1, "zero_divisor", 0)
+        )
+        self.assertEqual(assess("x²=4x", "x=4 | /(x)").category, "lost")
+
+    def test_authorized_transformation(self):
+        report = assess("5x+4=3x+18", "2x+4=18 | -(3x)\n2x=14 | -4\nx=7 | /2")
+        self.assertEqual(report.score, 2)
+        self.assertEqual(assess("5x+4=3x+18", "2x+4=18 | -(x)\nx=7").first, 1)
+
+
+class RelationChecks(unittest.TestCase):
+    def check_answer(self, text, expected):
+        task = problem.structure(text, 4, 300)
+        for fact in task.facts:
+            self.assertEqual(
+                "".join(text[fact.start - 300 : fact.end - 300].split()), fact.value
+            )
+        self.assertEqual(problem.compute(task)[0], expected)
+        self.assertEqual(problem.compute(task, "en")[0], expected)
+
+    def test_parameter_domains(self):
+        self.check_answer("∫_{3}^{-1}(2x+1)dx의 값을 구하시오.", "-12")
+        self.check_answer("함수 f(x)=-4sin x+3cos x+9의 최솟값을 구하시오.", "4")
+        self.check_answer("7C2+4P2×3!-5!의 값을 구하시오.", "-27")
+        self.check_answer(
+            "두 벡터 a=(1,-3,2), b=(2,4,-1)에 대하여 a·b의 값을 구하시오.", "-12"
+        )
+        self.check_answer(
+            "반지름이 9인 원에 내접하는 삼각형 PQR에서 sinR=2/3일 때, 선분 QP의 길이를 구하시오.",
+            "12",
+        )
+        self.check_answer(
+            "확률변수 X가 이항분포 B(n,2/5)를 따르고 E(X)=8일 때, n의 값을 구하시오.",
+            "20",
+        )
+
+    def test_nonunique_and_invalid_inputs(self):
+        for text in (
+            "두 벡터 a=(1,2), b=(2,4,-1)에 대하여 a·b의 값을 구하시오.",
+            "반지름이 5인 원에 내접하는 삼각형 DEF에서 sinE=1/3일 때, 선분 DE의 길이를 구하시오.",
+            "확률변수 X가 이항분포 B(n,3/7)를 따르고 V(X)=1일 때, n의 값을 구하시오.",
+            "곡선 y=x^2 위의 점 (3,8)에서의 접선이 점 (7,a)를 지날 때, a의 값을 구하시오.",
+            "4C8의 값을 구하시오.",
+            "함수 f(x)=x^3에서 x의 값이 0에서 a까지 변할 때의 평균변화율이 f′(1)의 값과 같게 되도록 하는 실수 a의 값을 구하시오.",
+        ):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                problem.compute(problem.structure(text))
+
+    def test_recurrence_propagation(self):
+        prefix = "수열 {a_n}이 모든 자연수 n에 대하여 "
+        self.check_answer(
+            prefix
+            + "a_{n+1}=2a_n+1을 만족시킨다. a_4=15일 때, a_2+a_6의 값을 구하시오.",
+            "66",
+        )
+        self.check_answer(
+            prefix
+            + "a_{n+2}=a_n을 만족시킨다. a_1=-4,a_2=1일 때, | a_k | =4을 만족시키는 17 이하의 자연수 k의 개수를 구하시오.",
+            "9",
+        )
+        with self.assertRaises(ValueError):
+            problem.compute(
+                problem.structure(
+                    prefix
+                    + "a_{n+2}=a_n을 만족시킨다. a_1=-4일 때, a_5의 값을 구하시오."
+                )
+            )
+
+    def test_distinct_limit_sides(self):
+        text = "함수 f(x)가 x=-3에서 연속이고 lim_{x→-3+} f(x)=4a+2, lim_{x→-3-} f(x)=6을 만족시킬 때, a-f(-3)의 값을 구하시오."
+        self.check_answer(text, "-5")
+        for invalid in (text.replace("-3-", "-3+"), text.replace("-3-", "-2-")):
+            with self.assertRaises(ValueError):
+                problem.compute(problem.structure(invalid))
+
+    def test_series_from_gap(self):
+        self.check_answer(
+            "공차가 3인 등차수열 {a_n}의 첫째항부터 제n항까지의 합을 S_n이라 하자. S_k=12,S_{k+1}=22를 만족시키는 자연수 k에 대하여 a_3k의 값을 구하시오.",
+            "25",
+        )

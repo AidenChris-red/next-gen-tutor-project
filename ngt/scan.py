@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from . import layout
+from . import choice_reading, layout
 from .material import LIMIT
 
 
@@ -138,40 +138,57 @@ def inspect_pdf(path, page, language, out, *, columns=False):
                 check=True,
                 timeout=12,
             ).stdout
-        tsv = subprocess.run(
-            [
-                "tesseract",
-                "stdin",
-                "stdout",
-                "-l",
-                language,
-                "--psm",
-                "3" if columns else "6",
-                "tsv",
-            ],
-            input=png,
-            capture_output=True,
-            check=True,
-            timeout=25,
-            env={**os.environ, "OMP_THREAD_LIMIT": "1"},
-        )
-        if (
-            not tsv.stdout.startswith(b"level\t")
-            or b"Failed loading language" in tsv.stderr
-        ):
-            raise ValueError("Tesseract language pack missing")
+
+        def recognize(mode):
+            tsv = subprocess.run(
+                [
+                    "tesseract",
+                    "stdin",
+                    "stdout",
+                    "-l",
+                    language,
+                    "--psm",
+                    mode,
+                    "tsv",
+                ],
+                input=png,
+                capture_output=True,
+                check=True,
+                timeout=25,
+                env={**os.environ, "OMP_THREAD_LIMIT": "1"},
+            )
+            if (
+                not tsv.stdout.startswith(b"level\t")
+                or b"Failed loading language" in tsv.stderr
+            ):
+                raise ValueError("Tesseract language pack missing")
+            return layout.words(tsv.stdout)
+
+        tokens = recognize("3" if columns else "6")
+        if columns:
+            baseline = recognize("6")
+            tokens = [t for t in tokens if t["text"].strip()]
+            with Image.open(io.BytesIO(png)) as raster:
+                reading = layout.analyze(tokens, *raster.size)
+                reading["mode"] = 3
+                if not reading["regions"]:
+                    sparse = [t for t in recognize("11") if t["text"].strip()]
+                    alternate = layout.analyze(sparse, *raster.size)
+                    if alternate["regions"]:
+                        tokens, reading = sparse, alternate
+                        reading["mode"] = 11
+                choice_reading.annotate(raster, reading)
     except (subprocess.SubprocessError, OSError, Image.DecompressionBombError) as exc:
         raise ValueError(
             "Check PDF permissions, page, Poppler and Tesseract language packs"
         ) from exc
-    tokens = layout.words(tsv.stdout)
-    if columns:
-        tokens = [t for t in tokens if t["text"].strip()]
+    if not columns:
+        reading = None
     uncertain = sum(t["confidence"] < 80 for t in tokens)
     if out is None and not columns:
         return len(tokens), uncertain
-    with Image.open(io.BytesIO(png)) as raster:
-        reading = layout.analyze(tokens, *raster.size) if columns else None
+    if columns:
+        layout.compare_readings(reading, tokens, baseline)
     if out is None:
         return (
             len(tokens),
@@ -179,6 +196,7 @@ def inspect_pdf(path, page, language, out, *, columns=False):
             reading["gutter"] is not None,
             len(reading["regions"]),
             sum(r["low_confidence"] > 0 for r in reading["regions"]),
+            sum(r["comparison"] != "agree" for r in reading["regions"]),
         )
     image = Image.open(io.BytesIO(png)).convert("RGB")
     lines = guides(image)
@@ -193,7 +211,9 @@ def inspect_pdf(path, page, language, out, *, columns=False):
         rows.setdefault(word["line"], []).append(word["text"])
     if reading:
         rows = {
-            i: [tokens[n]["text"] for n in row["words"]]
+            i: [row["choice_candidate"]]
+            if "choice_candidate" in row
+            else [tokens[n]["text"] for n in row["words"]]
             for i, row in enumerate(reading["lines"])
         }
         if reading["gutter"]:
@@ -273,15 +293,16 @@ def audit(path, pages, language, *, columns=False):
     selected = scope(["page"] * 300, pages)
     if pages == "all" or len(selected) > 50:
         raise ValueError("Select 1–50 pages")
-    tokens = low = empty = flagged = split = candidates = uncertain = 0
+    tokens = low = empty = flagged = split = candidates = uncertain = conflicts = 0
     for i, page in enumerate(selected, 1):
         if columns:
-            n, k, two, found, weak = inspect_pdf(
+            n, k, two, found, weak, *paired = inspect_pdf(
                 path, page, language, None, columns=True
             )
             split += two
             candidates += found
             uncertain += weak
+            conflicts += sum(paired)
         else:
             n, k = inspect_pdf(path, page, language, None)
         tokens += n
@@ -294,6 +315,7 @@ def audit(path, pages, language, *, columns=False):
             {
                 "two_column_pages": split,
                 "review_candidates": candidates,
+                "disputed_candidates": conflicts,
                 "low_confidence_candidates": uncertain,
             }
             if columns

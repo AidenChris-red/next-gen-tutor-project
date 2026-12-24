@@ -43,6 +43,12 @@ def gutter(tokens, width, height):
     hits, _, mid = min(score(i * width // 100) for i in range(39, 62))
     if hits > len(body) * 0.035:
         return None
+    # A repeated line of options can leave a central gap on a single-column page.
+    if (
+        max(t["box"][0] + t["box"][2] for t in body) < mid + 0.2 * width
+        or min(t["box"][0] for t in body) > mid - 0.2 * width
+    ):
+        return None
     sides = [set(), set()]
     for t in body:
         x, y, w, _ = t["box"]
@@ -112,6 +118,25 @@ def analyze(tokens, width, height):
         # Estimate the left margin from repeated line starts, not sheet edges.
         starts = sorted(rows[i]["box"][0] for i in indices)
         anchor = starts[len(starts) // 5]
+        # A run of increasing isolated labels is stronger evidence than size alone.
+        isolated = {}
+        for idx in indices:
+            row = rows[idx]
+            token = tokens[row["words"][0]]
+            if (
+                len(row["words"]) == 1
+                and abs(row["box"][0] - anchor) < 0.04 * (end - start)
+                and token["text"].isascii()
+                and token["text"].isdigit()
+                and 1 <= len(token["text"]) <= 4
+                and row["box"][3] >= typical
+            ):
+                isolated[idx] = int(token["text"])
+        ordered = list(isolated)
+        runs = set()
+        for a, b, d in zip(ordered, ordered[1:], ordered[2:]):
+            if isolated[a] + 2 == isolated[b] + 1 == isolated[d]:
+                runs.update((a, b, d))
         candidates = []
         for pos, i in enumerate(indices):
             line = rows[i]
@@ -122,7 +147,7 @@ def analyze(tokens, width, height):
                 continue
             large = first["box"][3] >= typical * 1.25
             explicit = bool(label[2] or first["text"].startswith(("Q", "문제")))
-            if not (explicit or large):
+            if not (explicit or large or i in runs):
                 continue
             if not large and first["box"][3] < typical * 0.7:
                 continue
@@ -164,3 +189,39 @@ def analyze(tokens, width, height):
         "shared_or_ambiguous_lines": spanning,
         "status": "unverified",
     }
+
+
+def compare_readings(reading, tokens, baseline):
+    """Project the single-block pass onto column regions. Agreement is not proof."""
+    for region in reading["regions"]:
+        x, y, width, height = region["box"]
+        rows = [reading["lines"][i] for i in region["lines"]]
+        other = []
+        crosses = False
+        for word in baseline:
+            a, b, w, h = word["box"]
+            if y <= b + h / 2 < y + height and a < x + width and a + w > x:
+                crosses |= a < x or a + w > x + width
+                other.append(word)
+
+        def compact(words):
+            return "".join("".join(t["text"].split()) for t in words)
+
+        reference = compact(other)
+        target = "".join(
+            row.get("choice_candidate") or compact(tokens[i] for i in row["words"])
+            for row in rows
+        )
+        region["comparison"] = (
+            "boundary"
+            if crosses
+            else "missing"
+            if not reference
+            else "different"
+            if reference != target
+            else "agree"
+        )
+        region["status"] = "review"
+        region["baseline_low"] = sum(t["confidence"] < 80 for t in other)
+        region["choices"] = re.findall("[①-⑤]", target)
+        region["conditions"] = re.findall(r"\([가나다라마]\)|<보기>", target)

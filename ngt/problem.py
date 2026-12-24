@@ -7,7 +7,7 @@ from itertools import pairwise
 
 import sympy as s
 
-from . import advanced, differentiation, stem
+from . import advanced, differentiation, relations, stem
 from .advanced import parse, x
 
 
@@ -55,7 +55,7 @@ class Problem:
 # Entire input must be consumed. Named groups are source-aligned operands.
 POLY = r"[0-9x()+^\-]{1,55}"
 N = stem.NUMBER
-GRAMMAR = [
+GRAMMAR = relations.GRAMMAR + [
     (
         "primitive",
         rf"(?:다항)?함수f\(x\)(?:가|에대하여)f[′']\(x\)=(?P<derivative>{POLY})(?:이고,?|,)f\((?P<point>-?[0-9]{{1,4}})\)=(?P<initial>-?[0-9]{{1,5}})(?:일때|을만족시킬때|를만족시킬때|가성립할때),?(?P<goal>f\(-?[0-9]{{1,4}}\))의값을구하시오\.",
@@ -208,7 +208,7 @@ def structure(text, page=1, offset=0):
     table = tuple(
         tuple(c.strip() for c in row.strip("|").split("|"))
         for row in text.splitlines()
-        if " | " in row
+        if " | " in re.sub(r"\|\s*a_k\s*\|", "abs", row)
     )
     visuals = tuple(
         re.findall(
@@ -290,6 +290,8 @@ def compute(problem, lang="ko"):
 
     f = {v.role: v.value for v in problem.facts}
     op = problem.operation
+    if any(op == row[0] for row in relations.GRAMMAR):
+        return relations.solve(op, f, t)
     if op == "linear":
         return solve_linear(problem, lang)
     if op in stem.MODELS:

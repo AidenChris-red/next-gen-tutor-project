@@ -84,6 +84,28 @@ def equation(line):
 def justified(prev, cur, reason):
     if not reason:
         return True
+    if reason in ("swap", "양변교환"):
+        return prev.left == cur.right and prev.right == cur.left
+    if reason in ("expand", "전개", "factor", "인수분해"):
+        return (
+            sp.expand(prev.left - cur.left) == 0
+            and sp.expand(prev.right - cur.right) == 0
+        )
+    # Parentheses bind the entire operand. Compare the sides separately,
+    # then let assess check whether the operation lost or introduced roots.
+    expr = re.fullmatch(r"([+*/-])\(([^|]{1,40})\)", reason)
+    if expr:
+        operand = side(expr[2])
+        if expr[1] in "*/" and sp.expand(operand) == 0:
+            return False
+
+        def same(a, b):
+            if expr[1] == "/":
+                return sp.expand(a - b * operand) == 0
+            result = {"+": a + operand, "-": a - operand, "*": a * operand}[expr[1]]
+            return sp.expand(result - b) == 0
+
+        return same(prev.left, cur.left) and same(prev.right, cur.right)
     if not re.fullmatch(r"[+*/-]-?\d{1,6}", reason):
         raise ValueError("reason")
     n = int(reason[1:])
@@ -151,7 +173,18 @@ def assess(problem, steps, lang="ko"):
                 or i != len(lines)
             ):
                 raise ValueError("branches")
+            zero_divisor = False
             valid_reason = justified(prev, cur, reason.strip())
+            if valid_reason and reason.strip().startswith("/("):
+                divisor = side(reason.strip()[2:-1])
+                if not prev.roots.is_FiniteSet:
+                    raise ValueError("infinite domain")
+                if (
+                    any(divisor.subs(x, r) == 0 for r in prev.roots)
+                    and cur.roots == prev.roots
+                ):
+                    zero_divisor = True
+                    valid_reason = False
         except ValueError:
             notes.append(
                 prefix
@@ -165,7 +198,13 @@ def assess(problem, steps, lang="ko"):
         change = actual != prev.roots
         complete = all(c.final for c in cases)
         if not valid_reason or change:
-            if not valid_reason:
+            if zero_divisor:
+                code = "zero_divisor"
+                note = t(
+                    "원식의 해에서 나누는 식이 0입니다. 그 경우를 따로 확인한 뒤 나누세요.",
+                    "The divisor vanishes at a solution. Check the zero case separately before dividing.",
+                )
+            elif not valid_reason:
                 code = "operation"
                 note = t(
                     "적어 둔 양변 연산과 결과가 다릅니다. 같은 연산을 양쪽에 적용하세요.",
@@ -240,7 +279,11 @@ def assess(problem, steps, lang="ko"):
                 and ")(" in body.replace(" ", "")
                 and ")(" not in previous_text.replace(" ", "")
             )
-            if not first and (changed or simplified or factored):
+            if (
+                not first
+                and (changed or simplified or factored)
+                and reason.strip() not in ("swap", "양변교환")
+            ):
                 progress = True
                 if not complete or sep:
                     method = True
