@@ -1,7 +1,7 @@
 from argparse import ArgumentParser
 from pathlib import Path
 
-from . import lesson, material, practice, stem, study
+from . import deck, lesson, material, practice, stem, study
 from .history import History
 from .render import render
 
@@ -10,6 +10,7 @@ def main():
     p = ArgumentParser(prog="python -m ngt")
     sub = p.add_subparsers(dest="command", required=True)
     for cmd in (
+        "deck",
         "study",
         "coach",
         "lookup",
@@ -26,19 +27,27 @@ def main():
         a.add_argument("--lang", choices=["ko", "en"], default="ko")
         if cmd not in ("lookup", "history"):
             a.add_argument("--level", choices=stem.LEVELS, default="beginner")
-        if cmd in ("study", "coach", "practice", "worked", "lookup"):
+        if cmd in ("deck", "study", "coach", "practice", "worked", "lookup"):
             a.add_argument("--count", type=int, default=6)
-        if cmd not in ("train", "coach"):
+        if cmd == "deck":
+            a.add_argument("--out", type=Path, required=True)
+        elif cmd not in ("train", "coach"):
             a.add_argument("--out", type=Path)
             a.add_argument("--format", choices=["md", "pdf", "docx"], default="md")
-        if cmd in ("study", "coach", "worked", "lookup"):
+        if cmd in ("deck", "study", "coach", "worked", "lookup"):
             a.add_argument("file")
             a.add_argument("--pages", default="all")
         if cmd == "lookup":
             a.add_argument("query")
-        if cmd in ("study", "coach"):
+        if cmd in ("deck", "study", "coach"):
             a.add_argument("--focus", default="")
             a.add_argument("--review", action="store_true")
+        if cmd == "coach":
+            a.add_argument(
+                "--due",
+                action="store_true",
+                help="only previously attempted cards due today",
+            )
         if cmd == "study":
             a.add_argument("--mode", choices=["quiz", "notes", "exam"], default="quiz")
         if cmd in ("coach", "train"):
@@ -110,7 +119,7 @@ def run(a):
             if a.review
             else []
         )
-        if a.command == "coach":
+        if a.command in ("coach", "deck"):
             if not 1 <= a.count <= 50:
                 raise ValueError("count: 1–50")
             pool = study.cards(selected, a.level, a.focus)
@@ -118,6 +127,26 @@ def run(a):
                 raise ValueError("no usable sentences")
             rank = {k: i for i, k in enumerate(priority)}
             pool.sort(key=lambda c: rank.get(c.key, len(rank)))
+            if a.command == "deck":
+                data = deck.export(pool[: a.count])
+                a.out.mkdir(parents=True, exist_ok=True)
+                path = a.out / "cards.tsv"
+                with path.open("xb") as f:
+                    f.write(data)
+                print(path)
+                return
+            if a.due:
+                ranks = {key: i for i, key in enumerate(history.due())}
+                pool = sorted(
+                    (c for c in pool if c.key in ranks), key=lambda c: ranks[c.key]
+                )
+                if not pool:
+                    print(
+                        "오늘 복습할 문항이 없습니다."
+                        if a.lang == "ko"
+                        else "No cards due in this selection."
+                    )
+                    return
             return study.coach(
                 pool[: a.count],
                 a.lang,

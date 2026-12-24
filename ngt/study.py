@@ -7,6 +7,7 @@ from hashlib import sha256
 from itertools import zip_longest
 
 from .stem import LEVELS
+from .terms import headword, mask_term, normalize
 
 
 @dataclass(frozen=True)
@@ -76,10 +77,10 @@ def cards(selection, level="beginner", focus=""):
                 matches, key=lambda m: (counts[m[0].lower()], len(m[0])), reverse=True
             )
             chosen = ranked[0]
-            term = chosen[0]
-            if len(term) > 2 and term[-1] in "은는이가을를의":
-                term = term[:-1]
-            mask = line.replace(term, "_____")
+            term = headword(chosen[0])
+            mask = mask_term(line, term)
+            if mask == line or "_____" in line:
+                continue
             if level == "advanced" and len(matches) >= 4:
                 start, end = matches[len(matches) // 2].start(), matches[-1].end()
                 term = line[start:end]
@@ -95,7 +96,7 @@ def cards(selection, level="beginner", focus=""):
 
 def grade(card, response, lang):
     def norm(s):
-        return " ".join(s.casefold().split())
+        return " ".join(normalize(s).split())
 
     a, b = norm(card.answer), norm(response)
     if a == b:

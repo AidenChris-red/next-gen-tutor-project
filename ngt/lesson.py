@@ -4,13 +4,14 @@ import re
 from collections import Counter
 
 from .stem import solve
+from .terms import keywords
 
 
 def lookup(selection, query, lang, count):
     """Rank sentence spans, retaining exact quotations rather than inferred answers."""
     if not query.strip() or len(query) > 200 or not 1 <= count <= 50:
         raise ValueError("query / count")
-    terms = set(re.findall(r"\w+", query.casefold())) - {
+    terms = keywords(query) - {
         "how",
         "what",
         "is",
@@ -21,6 +22,9 @@ def lookup(selection, query, lang, count):
         "왜",
         "무엇인가",
         "무엇인가요",
+        "알려줘",
+        "설명해",
+        "뭐야",
     }
     if not terms:
         raise ValueError("검색어 필요 / enter keywords")
@@ -30,13 +34,7 @@ def lookup(selection, query, lang, count):
             s = s.strip()
             if not 2 <= len(s) <= 600 or s.startswith("#"):
                 continue
-            tokens = set(re.findall(r"\w+", s.casefold()))
-            hits = {
-                term
-                for term in terms
-                if term in tokens
-                or (re.search("[가-힣]", term) and len(term) >= 2 and term in s)
-            }
+            hits = terms & keywords(s)
             if hits:
                 spans.append((p, s, hits))
     if not spans:

@@ -1,3 +1,5 @@
+import os
+
 from playwright.sync_api import expect, sync_playwright
 
 with sync_playwright() as pw:
@@ -29,4 +31,35 @@ with sync_playwright() as pw:
         page.click("#go")
         expect(page.locator("#result")).to_contain_text("-3/2", timeout=15000)
         assert not page.locator("details").last.evaluate("e=>e.open")
+        page.click("#sample")
+        expect(page.locator("#go")).to_be_enabled()
+        page.select_option("#mode", "recall")
+        page.fill("#count", "2")
+        page.fill("#pages", "1-2")
+        page.click("#go")
+        page.fill("#answer", "속력")
+        page.click("#check")
+        expect(page.locator("#feedback")).to_contain_text("가속도")
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
+        if width == 1280 and os.environ.get("CAPTURE_README") == "1":
+            page.screenshot(path="docs/recall.png", full_page=True)
+        page.click("#check")
+        page.fill("#answer", "에너지")
+        page.press("#answer", "Enter")
+        expect(page.locator("#feedback")).to_contain_text("일치")
+        page.click("#check")
+        expect(page.locator("#status")).to_contain_text("1 / 2")
+        page.get_by_text("오답만 다시 풀기").click()
+        expect(page.locator("#status")).to_contain_text("1 / 1")
+        page.fill("#answer", "가속도")
+        page.click("#check")
+        expect(page.locator("#feedback")).to_contain_text("일치")
+        page.click("#check")
+        expect(page.locator("#result")).to_contain_text("모두 맞혔습니다")
+        page.select_option("#mode", "deck")
+        page.click("#go")
+        with page.expect_download() as download:
+            page.locator("a").click()
+        assert "가속도" in download.value.path().read_text(encoding="utf-8")
+        print(width, "recall, retry, Anki OK")
     browser.close()

@@ -2,11 +2,27 @@
 
 import base64
 import json
+from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from . import lesson, material, study
+from . import deck, lesson, material, study
 from .render import render
+
+ASSETS = {
+    "/": ("index.html", "text/html"),
+    "/app.js": ("app.js", "text/javascript"),
+    "/style.css": ("style.css", "text/css"),
+    "/sample": ("../examples/mechanics.md", "text/plain"),
+}
+
+
+def check_answer(req):
+    if any(len(value) > 1000 for value in req.values()):
+        raise ValueError("answer too long")
+    card = study.Card(int(req["page"]), req["quote"], req["prompt"], req["answer"])
+    ok, feedback = study.grade(card, req["response"], req["lang"])
+    return {"ok": ok, "feedback": feedback}
 
 
 def handle(req):
@@ -14,6 +30,22 @@ def handle(req):
     if req["mode"] == "inspect":
         return {"pages": [p[:85] or "⚠ OCR" for p in pages]}
     selected = material.scope(pages, req["pages"])
+    if req["lang"] not in ("ko", "en") or not 1 <= int(req["count"]) <= 50:
+        raise ValueError("options")
+    if req["mode"] in ("recall", "deck"):
+        cards = study.cards(selected, req["level"], req["focus"])[: int(req["count"])]
+        if not cards:
+            raise ValueError("no cards")
+        if req["mode"] == "recall":
+            return {"cards": [asdict(card) for card in cards]}
+        return {
+            "docs": {
+                "cards": {
+                    "preview": "\n".join(c.prompt for c in cards),
+                    "bytes": base64.b64encode(deck.export(cards)).decode(),
+                }
+            }
+        }
     if req["mode"] == "worked":
         docs = lesson.worked(selected, req["level"], req["lang"], int(req["count"]))
     elif req["mode"] == "lookup":
@@ -50,7 +82,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            "default-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         )
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(data)))
@@ -61,33 +93,35 @@ class Handler(BaseHTTPRequestHandler):
         return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
 
     def do_GET(self):
-        if not self.allowed() or self.path not in ("/", "/app.js"):
+        if not self.allowed() or self.path not in ASSETS:
             return self.reply(404, b"{}")
-        script = self.path == "/app.js"
-        self.reply(
-            200,
-            Path(__file__).with_name("app.js" if script else "index.html").read_bytes(),
-            "text/javascript" if script else "text/html",
-        )
+        filename, mime = ASSETS[self.path]
+        self.reply(200, (Path(__file__).parent / filename).read_bytes(), mime)
 
     def do_POST(self):
         if (
             not self.allowed()
-            or self.path != "/study"
+            or self.path not in ("/study", "/check")
             or self.headers.get("Origin") != "http://" + self.headers["Host"]
             or self.headers.get("Content-Type") != "application/json"
         ):
             return self.reply(403, b"{}")
         try:
             size = int(self.headers.get("Content-Length", "0"))
-            if not 0 < size <= 15 * 1024 * 1024:
+            limit = 32768 if self.path == "/check" else 15 * 1024 * 1024
+            if not 0 < size <= limit:
                 raise ValueError("10 MiB max")
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict) or not all(
                 isinstance(v, str) for v in data.values()
             ):
                 raise ValueError("JSON")
-            self.reply(200, json.dumps(handle(data)).encode())
+            self.reply(
+                200,
+                json.dumps(
+                    check_answer(data) if self.path == "/check" else handle(data)
+                ).encode(),
+            )
         except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
             self.reply(
                 400,
