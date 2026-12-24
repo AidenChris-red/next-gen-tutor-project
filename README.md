@@ -1,12 +1,44 @@
-# Next Gen Tutor 2.0
+# Next Gen Tutor 3.0
 
 [English](README.en.md) · [구조](ARCHITECTURE.md) · [검증](TEST_REPORT.md) · [개발 현황](DEVELOPMENT_PLAN.md) · [Agensi](AGENSI.md)
+
+## 3.0 로컬 검토판
+
+[이전 화면과 비교](docs/design.html) · [노트북](docs/math-1280.png) · [모바일](docs/math-375.png) · [태블릿 모의 필기](docs/tablet3.png) · [재풀이 비교](docs/feedback.png)
+
+Python 3.12 가상환경에 아래의 잠금 파일을 설치하세요. 전체 조판에는 PATH의 Node.js 22 이상과 Pandoc 3.x, PDF에는 Pango와 Noto CJK 글꼴이 필요합니다. MathJax는 저장소에 포함됩니다. npm 설치나 CDN 연결이 필요 없습니다. 실행 파일이 없거나 수식이 지원 범위를 벗어나면 수식 원문과 오류 표시가 남습니다.
+
+~~~bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.lock
+python -m ngt web
+~~~
+
+브라우저에서 http://127.0.0.1:8765 를 열고 **수학 예제 열기 → 여기에 풀기 → 펜 → 첨삭** 순으로 사용하세요. 필기는 사람이 대조할 수 있게 옆에 표시합니다. 확인한 일차·이차방정식은 한 줄에 한 단계씩 입력하세요. 예를 들어 원식이 `3x²=27`이면 첫 줄에 `x²=9 | /3`, 마지막 줄에 `x=±3`을 씁니다. 수식을 다시 쓴 경우 **재풀이 비교**에 넣으세요. 첨삭 점수는 참고용입니다. 자료 교체, 파일 재생성, 새로고침 전에 필요한 필기를 PNG로 저장하세요.
+
+**원문 학습지**에는 첫 줄에 제목, 그 아래에 `1. 문항`처럼 번호를 쓰세요. 본문의 `[[\frac{1}{\sqrt{x^2+1}}]]` 등은 수식으로 처리합니다. 화면은 세 문항씩 넘기며 인쇄는 A4에 맞춰 다시 배치합니다. 학생용과 교사용은 각각 저장하세요. 직접 가져온 학습지의 교사용 해설은 강사가 입력합니다. 강사 편집은 정답을 자동 보증하지 않습니다.
+
+[독자 제작 수식 원본](examples/typography/student.txt) · [학생 PDF](examples/typography/student.pdf) · [편집 가능한 학생 DOCX](examples/typography/student.docx) · [교사 PDF](examples/typography/teacher.pdf) · [교사 DOCX](examples/typography/teacher.docx)
+
+~~~bash
+python -m ngt inspect examples/evidence.txt --page 1 --item 7
+python -m ngt exam examples/evidence.txt --count 7
+python -m ngt audit-scan examples/scan.pdf --pages 1 --ocr eng
+python -m unittest discover
+python package_skill.py --check
+~~~
+
+`audit-scan`은 PDF 최대 64 MiB, 지정 범위 최대 50쪽의 통계만 출력합니다. 일반 업로드 제한은 16 MiB입니다. `scan`은 PDF 한 쪽 또는 PNG/JPEG 한 장의 원본 보기와 OCR 초안, 픽셀 좌표가 든 layout.json을 지정 폴더에 기록하므로 저장이 허용된 자료에만 사용하세요.
+
+`inspect`는 기본 로컬 모드입니다. 별도로 설치한 오프라인 Ollama가 있고 권리와 비용을 확인한 자체 제작 문항에서만 `--model 로컬모델명 --confirm-offline-rights-zero-cost`를 함께 지정할 수 있습니다. 선택 문항과 역할·가정 정보가 127.0.0.1:11434로 전달됩니다. 클라우드 중계가 차단된 환경에서만 사용하세요. 제공받은 문제집·답지·개인 기록에는 사용하지 마세요. 이 연결은 HTTP 모의 시험만 거쳤습니다.
+
 
 **강의자료를 올리고, 직접 풀고, 틀린 문제만 다시 연습하세요.** PDF·PPTX에서 선택한 범위를 기준으로 학생용 문제지와 출처가 붙은 해설을 만듭니다. 설치 후 모든 로컬 기능은 오프라인에서 동작합니다.
 
 [예제 교재](examples/lecture.pptx) · [학생용 문제지](examples/exam/student.docx) · [풀이 PDF](examples/solutions/solutions.pdf) · [한국·미국 공개 시험 평가](docs/EXAMS.md) · [기여 방법](CONTRIBUTING.md)
 
-![일반물리학 예제와 펜 노트가 있는 실제 학습 화면](docs/recall.png)
+![일반물리학 예제와 펜 노트가 있는 실제 학습 화면](docs/desk3.png)
 
 [모바일 화면](docs/mobile.png) · [A4 학생용 PDF](examples/print/student.pdf) · [교사용 PDF](examples/print/teacher.pdf)
 
@@ -29,7 +61,7 @@
 | 식과 계산 확인 | 검산 | 지원하는 수식의 풀이 및 검산 |
 | 실제 시험지 분석 | 기출 풀이 Beta | 인식한 유형의 풀이와 가정, 검산 상태 |
 
-로컬 엔진은 제한된 규칙으로 문제를 인식합니다. 공개 시험 개발 표본 167문항 중 43문항에서 답이 일치했습니다. 한국 고난도는 2/54, 미사용 수능 문항은 2/18입니다. [평가 근거](docs/EXAMS.md)를 확인하세요. [스킬 ZIP](next-gen-tutor.zip)은 기존 에이전트에서 사용하는 별도 상품 후보입니다. 유료 MCP 실행과 심사는 미확인 상태입니다.
+기존 개발 167문항은 43개 일치, 기존 수능 회귀 표본은 2/18에서 5/18이 됐습니다. 두 번째 독립 표본은 **2/36 정답, 34/36 미풀이**입니다. [평가 근거](TEST_REPORT.md)를 확인하세요. [스킬 ZIP](next-gen-tutor.zip)은 별도 검토 후보입니다. 구매자 에이전트 설치와 판매 심사는 미검증입니다.
 
 ## 시작하기
 

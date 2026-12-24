@@ -21,6 +21,10 @@ def main():
     review.add_argument("file")
     review.add_argument("--pages", required=True)
     review.add_argument("--lang", choices=["ko", "en"], default="ko")
+    audit = sub.add_parser("audit-scan", help="OCR statistics only, no files saved")
+    audit.add_argument("file")
+    audit.add_argument("--pages", required=True)
+    audit.add_argument("--ocr", choices=["eng", "kor", "kor+eng"], default="eng")
     scan = sub.add_parser("scan")
     scan.add_argument("file")
     scan.add_argument("--page", type=int, required=True)
@@ -135,6 +139,13 @@ def run(a):
 
         for line in review(a.source, a.pages, a.file, a.lang):
             print(line)
+        return
+    if a.command == "audit-scan":
+        import json
+
+        from .scan import audit
+
+        print(json.dumps(audit(a.file, a.pages, a.ocr)))
         return
     if a.command == "scan":
         from .scan import inspect_pdf

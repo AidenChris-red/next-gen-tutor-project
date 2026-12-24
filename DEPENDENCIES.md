@@ -16,3 +16,9 @@ Reviewed installed metadata including transitive dependencies. Most are MIT or B
 Optional Poppler command-line tools (pdfinfo and pdftotext, GPL family) run as separate system processes. No Poppler code or executable is distributed. Install the maintained OS package poppler-utils. The PDF reader can use pypdf without these tools, with reduced layout support. Anki is an optional import destination and no Anki code is included.
 
 Optional scan mode invokes system Tesseract OCR (Apache-2.0) with separately installed language data and Poppler pdftoppm. No OCR binaries or trained data are included. The raster-only scan example uses DejaVu Sans glyphs. No new Python runtime package is required.
+
+## Offline equation typesetting
+
+MathJax 3.2.2 is bundled for its TeX and SVG output under Apache-2.0. See [license](ngt/vendor/MathJax-LICENSE). The minified bundle combines selected upstream modules with [our entry point](typeset/engine.js). It is generated code. Rebuild from the repository with `cd typeset && npm ci --ignore-scripts && sh build.sh`. The pinned build tool esbuild 0.25.12 is MIT and excluded from the runtime bundle. The esbuild input inventory contained only mathjax-full and the entry point. The 3.x npm package is deprecated. Validate the 4.x migration separately before distribution.
+
+Node.js runs the local MathJax worker. Pandoc (GPL-2.0-or-later, external executable) reads a JSON list of math nodes and returns a temporary in-memory DOCX. Only the generated OMML enters the output. Neither executable is shipped. Neither renderer is included in the Agensi package. For the private OCR experiment, the Korean Tesseract fast language data 4.1.0 (Apache-2.0) was used locally and excluded. New Python runtime dependencies were not required.

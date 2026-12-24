@@ -50,7 +50,26 @@ export function installReader(getSource, post) {
     }
   }
 
+  let reviewed=null;
+  el("annotate").onclick=()=>{
+    el("reference").click();
+    if(reviewed!==el("scratch").parentElement) {
+      el("calculate").reset();
+      el("calculation").textContent="";
+      calcVersion++;
+      reviewed=el("scratch").parentElement;
+    }
+    el("my-work").hidden=false;
+    el("written").textContent=el("memo").value;
+    const ink=el("ink"), copy=el("my-ink");
+    copy.hidden=el("undo").disabled;
+    copy.width=ink.width; copy.height=ink.height;
+    copy.getContext("2d").drawImage(ink,0,0);
+    if(!el("steps").value && el("memo").value.trim()) el("steps").value=el("memo").value;
+    el("expression").focus();
+  };
   el("reference").onclick = () => {
+    el("my-work").hidden=true;
     const doc = getSource();
     if (!doc) return;
     pages.replaceChildren();
@@ -78,7 +97,7 @@ export function installReader(getSource, post) {
     output.textContent = "계산 중…";
     try {
       const data = await post("/calculate", {
-        steps:el("steps").value, problem: el("expression").value.trim(), answer:el("attempt").value.trim(),
+        steps:el("steps").value, retry:el("revision").value, problem: el("expression").value.trim(), answer:el("attempt").value.trim(),
         lang:el("lang").value, level:el("level").value,
         hint:event.submitter?.value || "no"
       });

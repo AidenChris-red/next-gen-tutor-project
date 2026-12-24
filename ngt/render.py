@@ -25,7 +25,7 @@ def chart(rows):
     return buf.getvalue()
 
 
-def render(lines, fmt, stats=(), *, role="", edited=False):
+def render(lines, fmt, stats=(), *, role="", edited=False, sheet=None):
     title, *body = lines
     table = (
         [("ID", "Hits", "Attempts", "Streak")]
@@ -47,6 +47,9 @@ def render(lines, fmt, stats=(), *, role="", edited=False):
             for k, n, h, s in stats:
                 md += f"|{k}|{h}|{n}|{s}|{h / n:.0%} |\n"
         return md.encode()
+    from .typesetting import ERROR, Sheet
+
+    sheet = sheet or Sheet(body, fmt)
     groups = [[]]
     for row in body:
         if re.match(r"^\d+\. ", row):
@@ -54,36 +57,53 @@ def render(lines, fmt, stats=(), *, role="", edited=False):
         groups[-1].append(row)
     if fmt == "docx":
         from docx import Document
+        from docx.oxml import parse_xml
         from docx.oxml.ns import qn
-        from docx.shared import Inches, Pt
+        from docx.shared import Inches, Mm, Pt
 
         doc = Document()
+        section = doc.sections[0]
+        section.page_width, section.page_height = Mm(210), Mm(297)
+        section.left_margin = section.right_margin = Mm(20)
+        section.top_margin = section.bottom_margin = Mm(21)
         normal = doc.styles["Normal"]
-        normal.font.size = Pt(11)
         normal.font.name = "Calibri"
-        normal.element.rPr.rFonts.set(qn("w:eastAsia"), "Noto Sans CJK KR")
-        doc.add_heading(title, 0)
+        normal.element.rPr.rFonts.set(qn("w:eastAsia"), "Noto Serif CJK KR")
+        from docx.oxml import OxmlElement
+        from docx.shared import RGBColor
+
+        heading = doc.add_heading(title, 0)
+        if not heading.runs:
+            heading.add_run("")
+        heading.runs[0].font.color.rgb = RGBColor(0, 0, 0)
+        heading.runs[0].font.size = Pt(22)
+        head_style = doc.styles["Title"].element.get_or_add_pPr()
+        for line in head_style.findall(qn("w:pBdr")):
+            head_style.remove(line)
+        normal.font.size = Pt(12)
         for group in groups:
             for i, s in enumerate(group):
                 para = doc.add_paragraph()
-                if edited:
-                    from docx.oxml import OxmlElement
-
-                    for pos, part in enumerate(
-                        re.split(r"\[\[([^\[\]]{1,240})\]\]", s)
+                for raw, tex in sheet.rows[s]:
+                    if tex is None:
+                        para.add_run(raw)
+                    elif tex in sheet.word:
+                        para._p.append(parse_xml(sheet.word[tex]))
+                    else:
+                        para.add_run(f"{raw} ({ERROR})")
+                if role == "student" and i == len(group) - 1:
+                    para.paragraph_format.space_after = Pt(26)
+                    border = OxmlElement("w:pBdr")
+                    bottom = OxmlElement("w:bottom")
+                    for key, value in (
+                        ("val", "single"),
+                        ("space", "18"),
+                        ("sz", "4"),
+                        ("color", "B6C7C9"),
                     ):
-                        if pos % 2 == 0:
-                            para.add_run(part)
-                            continue
-                        math = OxmlElement("m:oMath")
-                        run = OxmlElement("m:r")
-                        value = OxmlElement("m:t")
-                        value.text = part
-                        run.append(value)
-                        math.append(run)
-                        para._p.append(math)
-                else:
-                    para.add_run(s)
+                        bottom.set(qn("w:" + key), value)
+                    border.append(bottom)
+                    para._p.get_or_add_pPr().append(border)
                 para.paragraph_format.keep_with_next = i < len(group) - 1
         if graph:
             doc.add_picture(BytesIO(graph), width=Inches(6))
@@ -106,7 +126,20 @@ def render(lines, fmt, stats=(), *, role="", edited=False):
     for index, group in enumerate(groups):
         if not group:
             continue
-        rows = [escape(line) for line in group]
+        rows = []
+        for line in group:
+            pieces = []
+            for part in sheet.preview(line):
+                if "src" in part:
+                    width = min(455, part["width"] * 5.9)
+                    pieces.append(
+                        f'<img class="formula" style="width:{width:.2f}pt" src="{part["src"]}">'
+                    )
+                else:
+                    pieces.append(escape(part["raw"]))
+                    if "error" in part:
+                        pieces.append(f" ({ERROR})")
+            rows.append("".join(pieces))
         classes = ""
         if index:
             classes = "item student" if role == "student" else "item"

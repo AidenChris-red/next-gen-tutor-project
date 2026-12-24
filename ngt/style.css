@@ -114,7 +114,7 @@ article p { margin:0 0 12px }
 .page b { min-width:36px; color:var(--green) }
 dialog { border:1px solid var(--hair); width:min(460px,90vw); padding:28px; background:#fffef9; color:var(--ink); border-radius:8px }
 dialog::backdrop { background:#15221f65 }
-dialog form { float:right }
+dialog form[method="dialog"] { float:right }
 body.focus aside { display:none }
 body.focus main { display:block }
 @media(max-width:960px) {
@@ -176,7 +176,7 @@ body.focus main { display:block }
 #excerpt img.large { width:1200px; cursor:zoom-out }
 #calculate label { display:block; margin:12px 0 }
 #calculate input { background:white; border:1px solid var(--hair); border-radius:5px; padding:10px; width:100%; font-size:16px; margin-top:4px }
-#calculation { display:block; white-space:pre-wrap; font-size:15px; color:var(--green); line-height:1.8 }
+#calculation { display:block; overflow-wrap:anywhere; white-space:pre-wrap; font-size:15px; color:var(--green); line-height:1.8 }
 @media(max-width:790px) {
   .spread { display:block }
   #reader { padding:16px }
@@ -216,4 +216,85 @@ body.focus main { display:block }
   #scratch .tools { flex-wrap:wrap }
 }
 @media print { #penbar { display:none!important } }
-#steps,.editor textarea { display:block; width:100%; padding:10px; background:#fffefa; border:1px solid var(--hair); border-radius:6px; font-size:16px; line-height:1.55; resize:vertical; margin:6px 0 14px }
+#steps,#revision,.editor textarea { display:block; width:100%; padding:10px; background:#fffefa; border:1px solid var(--hair); border-radius:6px; font-size:16px; line-height:1.55; resize:vertical; margin:6px 0 14px }
+
+#calculation:not(:empty) { border-top:1px solid var(--hair); padding:16px 4px; margin-top:20px }
+#reader:has(#calculation:not(:empty)) #excerpt { max-height:26vh }
+@media(max-width:790px) {
+  .spread:has(#calculation:not(:empty)) { display:flex; flex-direction:column; gap:12px }
+  .spread:has(#calculation:not(:empty)) > section:first-child { display:contents }
+  #calculation { order:3 }
+}
+
+/* Workbook proportions and low-contrast laid paper. */
+@media screen {
+  #desk { container-type:inline-size }
+  #paper {
+    min-height: max(640px,141.42cqw);
+    background-color:#fffdf6;
+    background-image:linear-gradient(90deg,#73563209,transparent 4%,transparent 98%,#755a3a04),
+      linear-gradient(90deg,transparent 15px,#b584612b 15px 16px,transparent 16px),
+      url(/grain.svg);
+    box-shadow:0 1px 1px #51453221,1px 4px #faf8ef,2px 5px 1px #66533b36,3px 8px #f8f5ea,4px 9px 1px #5c4d3628,0 18px 34px -12px #46391f42;
+  }
+  #paper:has(.student) .title h1 { font-size:clamp(24px,4.5cqw,34px) }
+  .student .exercise:not(:has(#scratch))::after {
+    content:""; display:block; height:58px; margin:0 0 20px;
+    background:repeating-linear-gradient(transparent 0 28px,#ced8dc 28px 29px);
+  }
+}
+#math-sample { padding-top:9px; color:var(--green) }
+#pad-view { overflow:auto; max-width:100%; overscroll-behavior-x:contain }
+#pad-view:has(.enlarged) { max-height:410px }
+#pad.enlarged { width:200% }
+.preview .exercise { break-inside:avoid; margin:0 0 18px; min-width:0 }
+.preview .exercise .item { font-size:1.06em; line-height:1.9; margin-bottom:12px }
+.preview .exercise .item::first-letter { color:var(--brick); font-family:Georgia,serif }
+.write-here { font:500 13px/1.5 system-ui; color:var(--green); float:right; padding:6px 0 6px 14px }
+.write-here:hover { text-decoration:underline }
+.preview .exercise:has(#scratch) .write-here { visibility:hidden }
+.preview #scratch { font-family:system-ui,sans-serif; line-height:1.55; margin-block:22px }
+.equation { display:inline-block; vertical-align:middle; max-width:100%; overflow-x:auto; overflow-y:hidden; padding:5px 3px; scrollbar-width:thin }
+.equation img { display:block; height:auto; max-width:none }
+.math-source:first-child + .equation:last-child { display:block; padding-left:1.2em; margin:6px auto 14px }
+.error { color:#973c24 }
+@media(max-width:600px) {
+  .preview { font-size:15px }
+  .preview .exercise .item { font-size:16px }
+  .math-source:first-child + .equation:last-child { padding-left:3px }
+  .write-here { font-size:12px; padding-left:8px }
+  #paper { background-image:url(/grain.svg) }
+}
+@media print {
+  #paper { background:none; min-height:0; box-shadow:none }
+  .equation,#pad-view { overflow:visible; max-height:none }
+  .equation img { max-width:100% }
+  #pad.enlarged { width:100% }
+  .student .exercise:not(:has(#scratch)) { padding-bottom:26pt; border-bottom:1px solid #c9d2d6 }
+}
+.turn-page { display:flex; justify-content:space-between; align-items:center; font:600 13px var(--mono); border-top:1px solid var(--hair); padding:10px 0 }
+.note-snapshot canvas,#my-ink { width:100%; height:auto; display:block }
+.note-snapshot p,#written { white-space:pre-wrap; color:#224d81; margin-block:12px; line-height:1.9 }
+#my-work { padding:12px; background:#fffcf2; border-top:2px solid var(--green); margin-bottom:10px }
+#my-work h2 { color:var(--green); margin:0 }
+#my-work:not([hidden])+#excerpt { display:none }
+#my-work:not([hidden])~#calculation { background:#eef4ef; padding:16px }
+#annotate { color:var(--brick) }
+@media screen {
+  .other-page { display:none }
+  .student .exercise:has(.note-snapshot)::after { display:none }
+  .workbook .student .exercise:not(:has(#scratch,.note-snapshot))::after { height:87px }
+  .workbook .preview { font-size:clamp(16px,2.15cqw,19px) }
+  .workbook .preview .item { font-weight:500 }
+}
+@media print {
+  .turn-page { display:none }
+  .other-page { display:block }
+}
+.math-source { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+@media screen and (min-width:791px) {
+  #paper:not(.workbook) > #scratch { margin-top:6px }
+  #paper:not(.workbook) > #scratch #pad { min-height:clamp(160px,calc(141.42cqw - 655px),545px) }
+  #paper:not(.workbook) > #scratch #memo { height:100% }
+  #paper > footer { margin-top:auto; padding-top:28px }
+}

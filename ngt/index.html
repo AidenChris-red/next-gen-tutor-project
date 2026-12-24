@@ -35,7 +35,9 @@
             <option value="quiz">퀴즈</option><option value="exam">모의고사</option>
             <option value="worked">수식 검산</option><option value="paper">기출 풀이</option>
             <option value="lookup">근거 검색</option><option value="deck">Anki 카드</option>
+            <option value="sheet">원문 학습지</option>
           </select>
+          <button type="button" class="quiet" id="math-sample">수학 예제 열기 ↗</button>
         </div>
         <div class="group settings">
           <h2>세부 설정</h2>
@@ -69,6 +71,7 @@
         <section id="scratch">
           <div class="tools">
             <h2><span data-icon="pencil"></span>풀이 노트</h2>
+            <button id="annotate" class="quiet" title="풀이를 옆에 두고 첨삭">첨삭</button>
             <button id="type" aria-pressed="true">글자</button>
             <button id="draw" aria-pressed="false">펜</button>
             <button id="undo" aria-label="획 되돌리기" title="획 되돌리기" disabled><span data-icon="undo"></span></button>
@@ -86,13 +89,14 @@
               <button data-size="2.4" aria-label="보통 펜" aria-pressed="true"></button>
               <button data-size="4" aria-label="굵은 펜" aria-pressed="false"></button>
             </div>
+            <button id="magnify" aria-pressed="false" aria-label="필기 두 배 확대">2×</button>
             <button id="eraser" aria-pressed="false">획 지우기</button>
             <button id="stylus" aria-pressed="false" title="손가락 입력 차단">펜 전용</button>
           </div>
-          <div id="pad">
+          <div id="pad-view"><div id="pad">
             <textarea id="memo" maxlength="2000" aria-label="풀이 노트" rows="4" placeholder="여기에 자유롭게 풀이를 적어보세요."></textarea>
             <canvas id="ink" aria-label="손글씨 공간"></canvas>
-          </div>
+          </div></div>
         </section>
         <footer><i></i><span id="pagefoot">NEXT GEN TUTOR</span><i></i></footer>
       </article>
@@ -110,7 +114,9 @@
           <button id="ref-image" class="quiet">PDF 원본</button>
           <button id="ref-text" class="quiet">추출 글자</button>
         </div>
+        <section id="my-work" hidden><h2>내 풀이</h2><div id="written"></div><canvas id="my-ink"></canvas></section>
         <div id="excerpt" tabindex="0"></div>
+        <output id="calculation" aria-live="polite"></output>
       </section>
       <section>
         <h2>직접 검산</h2>
@@ -118,11 +124,11 @@
         <form id="calculate">
           <label>일차·이차방정식 또는 SI 계산<input id="expression" placeholder="예) x² − 9 = 0" required maxlength="150"></label>
           <label>내 답 (선택)<input id="attempt" placeholder="예) -3, 3" maxlength="200"></label>
-          <label>풀이 단계 (선택)<textarea id="steps" rows="3" maxlength="1452" placeholder="정수 계수 방정식을 한 줄에 하나씩"></textarea></label>
-          <small>단계 입력 시 힌트와 풀이 확인 모두 첫 오류만 진단합니다.</small>
+          <label>풀이 단계 (선택)<textarea id="steps" rows="3" maxlength="1452" placeholder="예) 2x=8 | +3"></textarea></label>
+          <small>한 줄에 한 단계씩 쓰세요. 경우를 나눌 때는 마지막 줄에 x=2 또는 x=-2처럼 쓰세요. 점수는 참고용입니다.</small>
+          <details><summary>재풀이 비교</summary><label>수정한 풀이<textarea id="revision" rows="3" maxlength="1452"></textarea></label></details>
           <div class="actions"><button class="hint" type="submit" value="yes">힌트</button><button type="submit" class="primary" value="no">풀이 확인</button></div>
         </form>
-        <output id="calculation"></output>
         <details><summary>지원 입력 예</summary>
           <p>2*x + 1 = 5<br>force 2 kg -3 m/s²<br>voltage 0.5 A 8 Ω<br>energy 2 kg 3 m/s<br>power 4 V 0.5 A</p>
         </details>

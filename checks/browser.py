@@ -41,6 +41,8 @@ def practice(page, width):
             path="docs/recall.png" if width == 1280 else "docs/mobile.png",
             full_page=True,
         )
+    if width == 1280 and os.environ.get("CAPTURE_FEEDBACK") == "1":
+        page.screenshot(path="docs/desk3.png", full_page=True)
     page.click("#zoom")
     expect(page.locator("aside")).to_be_hidden()
     page.keyboard.press("Escape")
@@ -68,6 +70,21 @@ def practice(page, width):
     page.fill("#steps", "x²=9\nx=3")
     page.click('#calculate button[value="no"]')
     expect(page.locator("#calculation")).to_contain_text("해 누락")
+    page.fill("#expression", "2x² = 18")
+    page.locator("#calculate summary").click()
+    page.fill("#revision", "x²=9 | /2\nx=±3")
+    page.click('#calculate button[value="no"]')
+    expect(page.locator("#calculation")).to_contain_text("변화 +1")
+    form = page.locator("#calculate").bounding_box()
+    result = page.locator("#calculation").bounding_box()
+    assert result["width"] > 240
+    assert (
+        result["y"] >= form["y"] + form["height"] - 1
+        or result["x"] + result["width"] <= form["x"] + 1
+    )
+    if width == 1280 and os.environ.get("CAPTURE_FEEDBACK") == "1":
+        page.locator("#reader").evaluate("(el) => el.scrollTop = 0")
+        page.screenshot(path="docs/feedback.png")
     page.keyboard.press("Escape")
     page.fill("#answer", "가속도")
     page.click("#check")
@@ -75,6 +92,52 @@ def practice(page, width):
     page.click("#check")
     expect(page.locator("#memo")).to_have_value("")
     fits(page, width)
+
+
+def math_sheet(page, width):
+    open_controls(page)
+    page.click("#math-sample")
+    expect(page.locator(".student .equation img")).to_have_count(8, timeout=18000)
+    page.wait_for_function(
+        "Array.from(document.querySelectorAll('.equation img')).every(el => el.complete && el.naturalWidth)"
+    )
+    fits(page, width)
+    page.evaluate("window.scrollTo(0,0)")
+    if os.environ.get("CAPTURE_FEEDBACK") == "1":
+        page.screenshot(path=f"docs/math-{width}.png", full_page=True)
+    page.locator(".turn-page button").last.click()
+    expect(page.locator(".student .exercise:visible")).to_have_count(2)
+    page.locator(".turn-page button").first.click()
+    expect(page.locator(".student .exercise:visible")).to_have_count(3)
+    buttons = page.locator(".write-here")
+    buttons.first.click()
+    page.click("#type")
+    page.fill("#memo", "첫 문항 풀이")
+    buttons.nth(1).click()
+    expect(page.locator("#memo")).to_have_value("")
+    buttons.first.click()
+    expect(page.locator("#memo")).to_have_value("첫 문항 풀이")
+    page.click("#draw")
+    ink = page.locator("#ink")
+    ink.scroll_into_view_if_needed()
+    box = ink.bounding_box()
+    page.mouse.click(box["x"] + 50, box["y"] + 40)
+    page.click("#magnify")
+    page.wait_for_function(
+        "document.querySelector('#pad').classList.contains('enlarged')"
+    )
+    assert abs(ink.bounding_box()["width"] / box["width"] - 2) < 0.02
+    assert ink.evaluate(
+        """c=>{const s=c.width/c.clientWidth;return c.getContext('2d').getImageData(Math.round(100*s),Math.round(80*s),1,1).data[3]>0}"""
+    )
+    page.click("#magnify")
+    page.click("#annotate")
+    expect(page.locator("#written")).to_contain_text("첫 문항 풀이")
+    expect(page.locator("#my-ink")).to_be_visible()
+    page.keyboard.press("Escape")
+    page.click("#type")
+    fits(page, width)
+    print(width, "MathJax, per-question notes and zoom OK", flush=True)
 
 
 def papers(page, width):
@@ -196,6 +259,7 @@ if __name__ == "__main__":
             page.goto(url)
             practice(page, width)
             print(width, "pen, focus, source and calculation OK", flush=True)
+            math_sheet(page, width)
             papers(page, width)
             print(width, "print separation, downloads and PDF source OK", flush=True)
             retry(page, width)

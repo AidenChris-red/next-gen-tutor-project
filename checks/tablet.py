@@ -148,6 +148,24 @@ def handwriting(browser, url):
         ]:
             touch(path)
         page.locator("#scratch").screenshot(path="docs/tablet.png")
+    page.tap("#math-sample")
+    expect(page.locator(".student .equation img")).to_have_count(8, timeout=20000)
+    page.locator(".write-here").first.tap()
+    ink.scroll_into_view_if_needed()
+    for path in [
+        [(48, 45), (67, 53), (47, 60), (67, 67), (61, 77), (45, 79)],
+        [(35, 88), (80, 88)],
+        [(45, 104), (56, 98), (66, 104), (58, 115), (44, 127), (69, 127)],
+    ]:
+        touch(path)
+    assert bounds()[2] > 100
+    page.locator(".turn-page button").last.tap()
+    page.locator(".turn-page button").first.tap()
+    page.locator(".write-here").first.tap()
+    assert bounds()[2] > 100
+    if os.environ.get("CAPTURE_FEEDBACK") == "1":
+        page.evaluate("window.scrollTo(0,0)")
+        page.screenshot(path="docs/tablet3.png")
     assert not errors, errors
     page.close()
     print(

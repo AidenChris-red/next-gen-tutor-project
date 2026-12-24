@@ -21,6 +21,8 @@ ASSETS = {
     "/style.css": ("style.css", "text/css"),
     "/reference.js": ("reference.js", "text/javascript"),
     "/book.svg": ("book.svg", "image/svg+xml"),
+    "/math-key": ("../examples/typography/teacher.txt", "text/plain"),
+    "/math-sample": ("../examples/typography/student.txt", "text/plain"),
     "/sample": ("../examples/mechanics.md", "text/plain"),
 }
 
@@ -125,7 +127,15 @@ def handle(req):
                 }
             }
         }
-    if req["mode"] == "paper":
+    if req["mode"] == "sheet":
+        rows = "\n".join(selected.values()).strip().splitlines()
+        if len(rows) > 300 or sum(map(len, rows)) > 30000:
+            raise InputError("최대 300줄, 3만 자 / Select fewer pages")
+        docs = {
+            "student": rows,
+            "teacher": ["교사용 해설" if req["lang"] == "ko" else "Teacher notes"],
+        }
+    elif req["mode"] == "paper":
         from .exam import report
 
         docs = report(selected, req["lang"], int(req["count"]))
@@ -169,17 +179,22 @@ def revise(req):
 
 
 def documents(docs, fmt, edited=False):
-    return {
-        "docs": {
-            k: {
-                "preview": "\n".join(lines),
-                "bytes": base64.b64encode(
-                    render(lines, fmt, role=k, edited=edited)
-                ).decode(),
-            }
-            for k, lines in docs.items()
+    from .typesetting import Sheet
+
+    result = {}
+    for role, lines in docs.items():
+        sheet = Sheet(lines[1:], fmt)
+        result[role] = {
+            "preview": "\n".join(lines),
+            "typeset": [
+                [{"raw": lines[0]}],
+                *[list(sheet.preview(line)) for line in lines[1:]],
+            ],
+            "bytes": base64.b64encode(
+                render(lines, fmt, role=role, edited=edited, sheet=sheet)
+            ).decode(),
         }
-    }
+    return {"docs": result}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -194,7 +209,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'self'; style-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            "default-src 'self'; style-src 'self'; img-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         )
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(data)))

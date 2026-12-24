@@ -17,3 +17,5 @@ section.student { margin-bottom:16pt }
 section.student:after { content:""; display:block; height:20pt; margin-top:7pt; border-bottom:.55pt solid #a7bdc7; border-top:.55pt solid #a7bdc7 }
 table,img { width:100% }
 td { border-bottom:1px solid #b2c8be; padding:5px }
+img.formula { display:inline-block; max-width:100%; height:auto; vertical-align:middle; margin:4pt 2pt }
+section.student:after {height:31pt}

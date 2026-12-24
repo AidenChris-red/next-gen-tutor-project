@@ -1,0 +1,11 @@
+미적분과 선형대수 연습
+1. 다음 극한을 구하고 분모를 유리화한 이유를 설명하시오.
+[[\lim_{x\to 0}\left(\frac{\sqrt{1+3x}-1}{x}\right)]]
+2. 정적분과 급수의 값을 각각 구하시오.
+[[\int_{0}^{2}\frac{x^2}{4}\,dx]]  과  [[\sum_{k=1}^{\infty}\frac{1}{2^k}]]
+3. 속도 벡터의 크기를 단위와 함께 구하시오.
+[[\vec{v}=\begin{pmatrix}3\\-4\end{pmatrix}\,\mathrm{m/s}]]
+4. 연립방정식을 풀고 두 해의 차의 절댓값을 구하시오.
+[[\begin{cases}2x+y=7\\x-y=2\end{cases}]]      [[|x-y|]]
+5. 두 행렬의 곱을 구하시오.
+[[A=\begin{bmatrix}1&-2\\0&3\end{bmatrix}]]      [[B=\begin{bmatrix}4\\1\end{bmatrix}]]

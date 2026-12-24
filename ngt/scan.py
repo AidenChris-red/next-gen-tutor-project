@@ -102,10 +102,12 @@ def inspect_pdf(path, page, language, out):
         or language not in ("eng", "kor", "kor+eng")
     ):
         raise ValueError("PDF or PNG/JPEG, page 1–300, eng/kor/kor+eng")
+    # A private audit uses a single rendered page, never a retained document.
+    limit = 64 * 1024 * 1024 if out is None and ext == ".pdf" else LIMIT
     with path.open("rb") as f:
-        data = f.read(LIMIT + 1)
-    if (ext == ".pdf" and not data.startswith(b"%PDF-")) or len(data) > LIMIT:
-        raise ValueError("Input ≤ 16 MiB")
+        data = f.read(limit + 1)
+    if (ext == ".pdf" and not data.startswith(b"%PDF-")) or len(data) > limit:
+        raise ValueError(f"Check PDF header or size ≤ {limit // 1024 // 1024} MiB")
     try:
         if ext != ".pdf":
             if page != 1:
@@ -153,6 +155,14 @@ def inspect_pdf(path, page, language, out):
         raise ValueError(
             "Check PDF permissions, page, Poppler and Tesseract language packs"
         ) from exc
+    if out is None:
+        reader = csv.DictReader(
+            io.StringIO(tsv.stdout.decode()), delimiter="\t", quoting=csv.QUOTE_NONE
+        )
+        confidences = [
+            float(row["conf"]) for row in reader if row["level"] == "5" and row["text"]
+        ]
+        return len(confidences), sum(v < 80 for v in confidences)
     image = Image.open(io.BytesIO(png)).convert("RGB")
     lines = guides(image)
     draw = ImageDraw.Draw(image)
@@ -204,3 +214,29 @@ def inspect_pdf(path, page, language, out):
     print(
         f"Page {page} · unverified OCR · {len(rows)} lines · {uncertain} low-confidence words · {len(lines)} detected rule segments"
     )
+
+
+def audit(path, pages, language):
+    """Emit aggregates only. Ctrl+C cancels between or during pages."""
+    from .material import scope
+
+    started = time.monotonic()
+    selected = scope(["page"] * 300, pages)
+    if pages == "all" or len(selected) > 50:
+        raise ValueError("Select 1–50 pages")
+    tokens = low = empty = flagged = 0
+    for i, page in enumerate(selected, 1):
+        n, k = inspect_pdf(path, page, language, None)
+        tokens += n
+        low += k
+        empty += int(n == 0)
+        flagged += int(k > 0)
+        print(f"{i}/{len(selected)}", file=sys.stderr)
+    return {
+        "pages": len(selected),
+        "tokens": tokens,
+        "low_confidence": low,
+        "flagged_pages": flagged,
+        "empty_pages": empty,
+        "elapsed_ms": round((time.monotonic() - started) * 1000),
+    }

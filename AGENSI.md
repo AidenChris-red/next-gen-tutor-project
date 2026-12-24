@@ -1,4 +1,4 @@
-# Next Gen Tutor 2.0 on Agensi
+# Next Gen Tutor 3.0 on Agensi
 
 ## Listing draft
 
@@ -35,8 +35,14 @@ Reviewed [What you can sell](https://www.agensi.io/docs/what-you-can-sell), [Cre
 
 A study session without enrichment uses zero paid tools. One Exa search, 1,000 narration characters and one image would total about $0.0624 at these displayed rates. Pricing can change. Only a fresh quote applies. Keep estimates out of SKILL.md.
 
-The candidate is one root SKILL.md and five supporting text files. Website limits are 50 MB and 1,000 files. Agent upload limits are 5 MB and 100 text files. Delivery is text only. The independent checker is below the 20 KB script guideline and imports no sibling files. Bundled scripts cannot call Agensi tools. No upload, review, title reservation, ownership clearance by Agensi or listing activation has occurred.
+The original 2.0 candidate was one root SKILL.md and five supporting text files. Website limits are 50 MB and 1,000 files. Agent upload limits are 5 MB and 100 text files. Delivery is text only. The independent checker is below the 20 KB script guideline and imports no sibling files. Bundled scripts cannot call Agensi tools. No upload, review, title reservation, ownership clearance by Agensi or listing activation has occurred.
 
 ## 2.1 candidate check
 
 Rechecked the public MCP endpoint with tools/list. It returned 33 tools and the expected discovery, quoting and execution parameter names. Calling find_tools with the generic query “web search” and limit 1 returned a sign-in requirement. No buyer login, skill installation, quotation, provider execution or listing submission occurred. The 7,065-byte ZIP contains six text files. It excludes the desktop polynomial solver, OCR and classroom UI. The optional local proposal command works with a manually supplied file and is separate from Agensi.
+
+## 3.0 review build
+
+Rechecked the two linked official selling guides, packaging and tools-in-skills pages. Maximum ten tools. Website limit 50 MB and 1,000 files, agent upload 5 MB and 100 text files. The 11,907-byte candidate has seven UTF-8 entries including one root SKILL.md, two standalone scripts, three references with an original example and the MIT license. Both scripts are under 20 KB. The local desk, MathJax, DOCX renderer, OCR, proposal adapter, benchmarks and learner files are excluded.
+
+The buyer agent can guide a transcription and use scripts/diagnose.py for provisional real linear and quadratic steps and final branches, given Python and SymPy. The skill cannot recognize handwriting automatically, verify arbitrary reasoning or reproduce the web desk. Without a runtime require manual review. In a buyer sandbox check loading, references, first error, correction, unsupported branch and a repeat attempt with no prior state. Test offline, denied and failed requests first. The ZIP and simulated workflow tests have passed locally. Buyer installation and live provider behavior remain unverified. Hold the listing until these checks and independent accuracy review pass.

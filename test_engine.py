@@ -276,3 +276,139 @@ class Reasoning(unittest.TestCase):
                 cwd=d,
             )
             self.assertIn(b"Change +1", result)
+
+
+class Typesetting(unittest.TestCase):
+    def test_forbidden_commands(self):
+        from ngt.typesetting import allowed
+
+        for tex in (
+            r"\href{file}{x}",
+            r"\input{secret}",
+            r"\def\foo{x}",
+            r"\begin{picture}x\end{picture}",
+            r"\frac{1}{",
+            r"<script>",
+            "x" * 241,
+        ):
+            self.assertFalse(allowed(tex))
+
+    def test_formula_preservation(self):
+        from ngt.typesetting import fragments
+
+        for raw in (
+            "수식 [[x^2]] 다음 [[1/2]]",
+            "[[\\bad]]",
+            "[[unclosed",
+            "x ∈ { -3/2 }",
+            "1. [2] x²-9=0",
+        ):
+            self.assertEqual("".join(text for text, _ in fragments(raw)), raw)
+
+    def test_no_runtime(self):
+        from ngt.typesetting import Sheet
+
+        with patch("ngt.typesetting.worker", side_effect=FileNotFoundError):
+            s = Sheet(["[[1/3]]"], "pdf")
+            self.assertIn("error", next(s.preview("[[1/3]]")))
+
+    def test_no_silent_fraction_rewrite(self):
+        from ngt.typesetting import normalize
+
+        self.assertEqual(normalize("-14/17"), r"-\frac{14}{17}")
+        self.assertEqual(normalize("1/2x"), "1/2x")
+
+    @unittest.skipUnless(shutil.which("node"), "optional MathJax worker")
+    def test_svg_has_geometry(self):
+        from ngt.typesetting import vectors
+
+        tex = r"\frac{1}{\sqrt{x^2+1}}"
+        image = vectors([tex])[tex]
+        self.assertGreater(image["height"], 3)
+        self.assertTrue(image["src"].startswith("data:image/svg+xml;base64,"))
+
+    @unittest.skipUnless(
+        shutil.which("node") and shutil.which("pandoc"), "optional Word renderer"
+    )
+    def test_structured_word(self):
+        from io import BytesIO
+        from xml.etree import ElementTree as ET
+
+        from ngt.render import render
+        from ngt.typesetting import MATH
+
+        lines = (
+            Path("examples/typography/student.txt")
+            .read_text(encoding="utf8")
+            .splitlines()
+        )
+        with ZipFile(BytesIO(render(lines, "docx", role="student"))) as doc:
+            body = ET.fromstring(doc.read("word/document.xml"))
+            self.assertFalse(any(p.startswith("word/media/") for p in doc.namelist()))
+            self.assertEqual(len(list(body.iter(MATH + "oMath"))), 8)
+            for kind in ("f", "rad", "limLow", "m", "sSup", "nary", "acc"):
+                self.assertTrue(list(body.iter(MATH + kind)), kind)
+            self.assertNotIn("Math error", "".join(body.itertext()))
+
+    def test_bad_formula_kept_in_docx(self):
+        from io import BytesIO
+
+        from ngt.render import render
+
+        with ZipFile(BytesIO(render(["제목", "[[\\input{bad}]]"], "docx"))) as z:
+            body = z.read("word/document.xml").decode()
+            self.assertIn("Math error", body)
+            self.assertIn(r"[[\input{bad}]]", body)
+
+    def test_scope(self):
+        import base64
+
+        from ngt.web import handle
+
+        req = {
+            "data": base64.b64encode(b"PRIVATE\fTitle\n1. Task").decode(),
+            "name": "a.txt",
+            "pages": "2",
+            "mode": "sheet",
+            "lang": "en",
+            "count": "1",
+            "format": "md",
+        }
+        output = handle(req)["docs"]
+        self.assertNotIn("PRIVATE", str(output))
+        self.assertNotIn("Task", output["teacher"]["preview"])
+
+
+class FrozenScore(unittest.TestCase):
+    def test_wrong_checked_and_duplicate(self):
+        from checks.holdout import evaluate
+
+        row = {
+            "sha256": "sample",
+            "item": "22",
+            "prediction": "9",
+            "status": "Checked normalized expression",
+        }
+        totals = evaluate(
+            [row, {**row, "item": "23"}, {**row, "item": "23"}],
+            {"sample": {"22": 8, "23": 9, "24": 10}},
+        )
+        self.assertEqual(totals["wrong_checked"], 1)
+        self.assertEqual(totals["unsolved"], 2)
+        self.assertEqual(totals["total"], 3)
+
+
+class LocalAudit(unittest.TestCase):
+    @patch("ngt.scan.inspect_pdf")
+    def test_only_totals(self, read):
+        read.side_effect = [(16, 2), (0, 0)]
+        totals = scan.audit("private.pdf", "2,4", "kor+eng")
+        self.assertEqual(totals["tokens"], 16)
+        self.assertEqual(totals["empty_pages"], 1)
+        self.assertEqual(totals["low_confidence"], 2)
+        self.assertNotIn("private", str(totals))
+        self.assertTrue(all(c.args[-1] is None for c in read.call_args_list))
+
+    def test_bounded_range(self):
+        with self.assertRaises(ValueError):
+            scan.audit("material.pdf", "1-51", "eng")

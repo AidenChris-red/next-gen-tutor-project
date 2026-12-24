@@ -1,12 +1,37 @@
-# Next Gen Tutor 2.0
+# Next Gen Tutor 3.0
 
 [한국어](README.md) · [Design](ARCHITECTURE.md) · [Test report](TEST_REPORT.md) · [Agensi candidate](AGENSI.md)
+
+## 3.0 local evaluation build
+
+[Screen comparison](docs/design.html) · [Desktop](docs/math-1280.png) · [Mobile](docs/math-375.png) · [Simulated pen](docs/tablet3.png) · [Retry feedback](docs/feedback.png)
+
+Use Python 3.12 and the locked environment below. Full math output requires Node.js 22+ and Pandoc 3.x on PATH, Pango and Noto CJK fonts. MathJax is bundled. No npm install or CDN is required. Unsupported math or missing executables leave the source and a warning.
+
+~~~bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.lock
+python -m ngt inspect examples/evidence.txt --page 1 --item 7 --lang en
+python -m ngt exam examples/evidence.txt --count 7 --lang en
+python -m ngt audit-scan examples/scan.pdf --pages 1 --ocr eng
+python -m ngt web
+~~~
+
+Open http://127.0.0.1:8765 and select **수학 예제 열기** to load an original worksheet. Use **여기에 풀기** under a question, **펜** for ink, **첨삭** for side-by-side review and **재풀이 비교** for a retry. Check handwriting manually. Enter real equations one per line. For `3x²=27` try `x²=9 | /3` followed by `x=±3`. Scores are provisional. Export notes before regenerating files, replacing material or refreshing. The controls are in Korean. Several workflows have English output.
+
+For **원문 학습지** use a title line, numbered questions like `1. Task` and body formulas such as `[[\frac{1}{\sqrt{x^2+1}}]]`. The screen groups three exercises per view. A4 exports flow independently. Supply instructor solutions manually for imported sheets. [Original source](examples/typography/student.txt) · [Student PDF](examples/typography/student.pdf) · [Student DOCX](examples/typography/student.docx) · [Key PDF](examples/typography/teacher.pdf) · [Key DOCX](examples/typography/teacher.docx)
+
+The statistics-only audit accepts up to 50 selected pages of a PDF up to 64 MiB. Normal uploads stay capped at 16 MiB. The separate scan command writes images, a draft and word locations to disk. Use it only when retention is allowed.
+
+The optional Ollama adapter in inspect requires both `--model LOCAL_NAME` and `--confirm-offline-rights-zero-cost`. Only use an isolated, offline runtime with original material. Selected text, roles and assumption hints are sent to 127.0.0.1:11434. Never supply private workbooks, records or keys. Only the HTTP contract was mock-tested.
+
 
 Select pages from lecture material, build a retrieval practice sheet and check supported calculations. The local Python workflow uses deterministic rules and runs offline after installation. The separate [agent skill](next-gen-tutor.zip) uses the buyer's existing agent for dialogue. Live paid integrations and marketplace review are unverified.
 
 [Real exam evaluation](docs/EXAMS.md) · [Contributing](CONTRIBUTING.md) · [Example solutions](examples/solutions/solutions.pdf)
 
-![Local study desk with the mechanics exercise and pen pad](docs/recall.png)
+![Local study desk with the mechanics exercise and pen pad](docs/desk3.png)
 
 [Mobile view](docs/mobile.png) · [A4 student PDF](examples/print/student.pdf) · [Teacher PDF](examples/print/teacher.pdf)
 
@@ -69,7 +94,7 @@ Import cards.tsv into Anki as plain text with tab separation. The exam beta reco
 
 ## Reliability and review
 
-On the [development set](docs/EXAMS.md) 43/167 responses matched, including 2/54 hard Korean questions. On the held-out Korean papers only 2/18 matched. All other held-out questions were unanswered. This is a limited study aid.
+Development matches were 43/167. The previous 18-question regression set went from 2 to 5 matches. On the second independent sample **2/36 matched and 34 were unanswered**. See the [test report](TEST_REPORT.md).
 
 ~~~bash
 python -m ngt exam examples/transfer.txt --lang en --count 7

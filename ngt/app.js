@@ -7,7 +7,7 @@ const result = el("result");
 const mobile = matchMedia("(max-width:790px)");
 const urls = [];
 const modes = {recall:"pencil", notes:"notes", quiz:"quiz", exam:"exam",
-  worked:"worked", paper:"paper", lookup:"lookup", deck:"deck"};
+  worked:"worked", paper:"paper", lookup:"lookup", deck:"deck",sheet:"book"};
 const roles = {student:"학생용 문제지", teacher:"교사용 해설", notes:"핵심 노트",
   cards:"Anki 카드", evidence:"근거 문장", solutions:"기출 풀이"};
 let source = null;
@@ -28,7 +28,12 @@ function action(label, name, css = "primary") {
 function configure(open) {
   el("toggle").setAttribute("aria-expanded", String(open));
 }
+function restorePad() {
+  el("paper").insertBefore(el("scratch"),el("paper").querySelector("footer"));
+}
 function reset() {
+  restorePad();
+  el("paper").classList.remove("workbook");
   revision++;
   urls.forEach(url => URL.revokeObjectURL(url));
   urls.length = 0;
@@ -62,10 +67,12 @@ async function post(path, args) {
 }
 function options() {
   const mode = el("mode").value;
-  const fixed = ["worked","paper"].includes(mode);
+  const fixed = ["worked","paper","sheet"].includes(mode);
+  el("count").disabled = mode==="sheet";
   el("export").hidden = ["recall","deck"].includes(mode);
   el("filter").hidden = fixed;
-  el("levels").hidden = ["lookup","paper"].includes(mode);
+  el("count").parentElement.hidden = mode==="sheet";
+  el("levels").hidden = ["lookup","paper","sheet"].includes(mode);
   el("focus").required = mode === "lookup";
   el("focus").placeholder = mode === "lookup" ? "찾을 개념을 입력하세요" : "선택 사항";
   el("count").max = fixed ? 30 : 50;
@@ -176,8 +183,56 @@ async function inspect(file, auto=false) {
   if (auto && source) await generate(true);
 }
 
+function snapshotNote() {
+  const exercise=el("scratch").closest(".exercise");
+  if (!exercise) return;
+  const preview=node("div","","note-snapshot");
+  if(el("memo").value) preview.append(node("p",el("memo").value));
+  if(!el("undo").disabled) {
+    const source=el("ink");
+    const canvas=node("canvas");
+    canvas.width=Math.min(1000,source.width);
+    canvas.height=Math.round(source.height*canvas.width/source.width);
+    canvas.getContext("2d").drawImage(source,0,0,canvas.width,canvas.height);
+    preview.append(canvas);
+  }
+  if(preview.childElementCount) exercise.append(preview);
+}
+
+function paginate(copy,block,english) {
+  const groups=[...copy.querySelectorAll(".exercise")];
+  if (!groups.length) return;
+  const total=Math.ceil(groups.length/3);
+  const bar=node("div","","turn-page");
+  const before=action(english?"← Previous":"← 이전 쪽",null,"quiet");
+  const after=action(english?"Next →":"다음 쪽 →",null,"quiet");
+  const counter=node("span");
+  let page=0;
+  function go(next) {
+    if(el("scratch").closest(".exercise")) {
+      snapshotNote();
+      restorePad();
+      el("scratch").hidden=true;
+    }
+    page=next;
+    groups.forEach((group,i)=>group.classList.toggle("other-page",Math.floor(i/3)!==page));
+    before.disabled=page===0;
+    after.disabled=page===total-1;
+    counter.textContent=String(page+1).padStart(2,"0")+"  /  "+String(total).padStart(2,"0");
+    el("pagefoot").textContent="WORKBOOK   ·   "+counter.textContent;
+  }
+  before.onclick=()=>{go(page-1);el("paper").scrollIntoView()};
+  after.onclick=()=>{go(page+1);el("paper").scrollIntoView()};
+  bar.append(before,counter,after);
+  if(total>1) block.append(bar);
+  go(0);
+}
+
 function showDocuments(docs,format,english) {
-  title(english ? "Study sheets" : "학습 자료", "STUDY MATERIAL", format.toUpperCase());
+  restorePad();
+  const workbook=docs.student && el("mode").value==="sheet";
+  title(workbook?docs.student.preview.split("\n")[0]:(english ? "Study sheets" : "학습 자료"), workbook?"STUDY   /   WORKBOOK":"STUDY MATERIAL", format.toUpperCase());
+  el("paper").classList.toggle("workbook",!!workbook);
   el("status").textContent = english ? "Ready to download" : "파일을 따로 저장할 수 있습니다.";
   el("bar").value = 3;
   for(const [role,item] of Object.entries(docs)) {
@@ -191,14 +246,56 @@ function showDocuments(docs,format,english) {
     const block = node("details","",role);
     block.open = role !== "teacher";
     const copy = node("div","","preview");
-    for(const line of item.preview.split("\n")) {
-      copy.append(node("p",line,/^\d+\. /.test(line) ? "item" : ""));
+    let group = copy;
+    const rows = item.preview.split("\n");
+    for (const [index,line] of rows.entries()) {
+      if(workbook && role==="student" && index===0) continue;
+      const numbered = /^\d+\. /.test(line);
+      if (numbered) {
+        group=node("section","","exercise");
+        copy.append(group);
+      }
+      const row=node("p","",numbered ? "item" : "");
+      const pieces=item.typeset?.[index] || [{raw:line}];
+      for (const part of pieces) {
+        if (part.src) {
+          const literal=node("span",part.raw,"math-source");
+          literal.setAttribute("aria-hidden","true");
+          row.append(literal);
+          const wrapper=node("span","","equation");
+          const image=node("img");
+          image.alt=part.raw;
+          image.title=part.raw;
+          image.style.width=(part.width*0.51)+"em";
+          image.src=part.src;
+          image.onerror=()=>wrapper.replaceChildren(node("span",part.raw+" · 수식 확인","error"));
+          wrapper.append(image);
+          row.append(wrapper);
+        } else row.append(part.raw);
+        if (part.error) row.append(node("small"," · "+part.error+(part.src?" "+part.raw:""),"error"));
+      }
+      group.append(row);
+      if(numbered && role==="student") {
+        const target=group;
+        const pen=action(english?"Work here":"여기에 풀기","pencil","write-here");
+        pen.onclick=()=>{
+          const key="doc:"+revision+":"+index;
+          snapshotNote();
+          target.querySelector(".note-snapshot")?.remove();
+          target.append(el("scratch"));
+          el("scratch").hidden=false;
+          showNote(key);
+          target.scrollIntoView({block:"nearest"});
+        };
+        row.prepend(pen);
+      }
     }
     block.append(node("summary",name),copy);
+    if (workbook && role==="student") paginate(copy,block,english);
     result.append(block,link);
   }
   if (docs.student && docs.teacher) editor(docs,format,english);
-  el("scratch").hidden = false;
+  el("scratch").hidden = !!workbook && !!result.querySelector(".write-here");
   showNote("doc:"+revision);
 }
 
@@ -361,6 +458,7 @@ async function generate(auto=false) {
     source.active = null;
     const args = {name:source.name,data:source.data,pages};
     for (const key of ["mode","level","count","focus","lang","format"]) args[key] = el(key).value;
+    if (args.mode==="sheet") args.count="1";
     const data = await post("/study",args);
     if (data.cards) round(data.cards,args.lang,args.level,auto);
     else showDocuments(data.docs,args.mode === "deck" ? "tsv" : args.format,args.lang==="en");
@@ -385,6 +483,26 @@ for(const option of el("mode").options) {
 }
 el("toggle").onclick = () => configure(el("toggle").getAttribute("aria-expanded") !== "true");
 el("file").onchange = () => { const file = el("file").files[0]; el("file").value = ""; if(file) inspect(file); };
+el("math-sample").onclick = async () => {
+  try {
+    const response=await fetch("/math-sample");
+    if (!response.ok) throw new Error("수학 예제 파일을 확인하세요.");
+    el("mode").value="sheet";
+    options();
+    await inspect(new File([await response.blob()],"미적분과 선형대수.txt"));
+    if (source) {
+      const token=revision;
+      const key=await fetch("/math-key");
+      if(!key.ok) throw new Error("예제 해설을 확인하세요.");
+      const fmt=el("format").value;
+      const data=await post("/revise",{format:fmt,student:source.texts[0],teacher:await key.text()});
+      if(token!==revision) return;
+      reset();
+      showDocuments(data.docs,fmt,false);
+      configure(false);
+    }
+  } catch(error) { report(error); }
+};
 el("sample").onclick = () => inspect(null);
 el("preview").onclick = preview;
 el("go").onclick = () => generate();
@@ -411,7 +529,7 @@ inspect(null,true);
 function editor(docs,format,english) {
   const panel=node("details","","editor");
   panel.append(node("summary",english?"Instructor editor":"강사 편집"));
-  panel.append(node("p",english?"Review question numbers and key after changes. Use [[x² + 1]] for editable DOCX math.":"난이도에 맞게 문항을 고치고 번호와 해설을 함께 확인하세요. 수정 후 자동 검산은 없습니다. DOCX에서는 [[x² + 1]]처럼 수식을 감싸면 편집할 수 있습니다."));
+  panel.append(node("p",english?"Review question numbers and key after changes. Example  [[\\frac{1}{2}]] · Check flagged formulas before use.":"난이도에 맞게 문항을 고치고 번호와 해설을 함께 확인하세요. 수정 후 자동 검산은 없습니다. 본문 예시  [[\\frac{1}{2}]] · 한 줄에 수식 하나를 권장합니다. 수식 확인 표시가 있으면 원문을 고치세요."));
   const fields={};
   for (const role of ["student","teacher"]) {
     const label=node("label",english?role:roles[role]);
@@ -432,6 +550,8 @@ function editor(docs,format,english) {
       if (token!==revision) return;
       urls.forEach(url=>URL.revokeObjectURL(url));
       urls.length=0;
+      restorePad();
+      revision++;
       result.replaceChildren();
       showDocuments(data.docs,format,english);
       el("status").textContent=english?"Edited · check answers manually":"강사 편집본 · 정답과 번호를 직접 확인하세요.";

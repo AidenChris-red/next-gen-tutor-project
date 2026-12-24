@@ -46,11 +46,14 @@ function redraw() {
 
 function layout() {
   const width = pad.clientWidth;
+  const magnification = pad.classList.contains("enlarged") ? 2 : 1;
   if (!width) return;
-  zoom = current.width ? Math.min(1,width/current.width) : 1;
-  const height = Math.max(drawing ? 288 : 128, Math.ceil(current.height*zoom));
+  zoom = current.width ? Math.min(magnification,width/current.width) : magnification;
+  pad.style.backgroundSize = "100% "+(32*zoom)+"px";
+  pad.style.backgroundImage = "linear-gradient(transparent calc(100% - 1px), #ccd6d9 calc(100% - 1px))";
+  const height = Math.max(drawing ? 288*magnification : 128, Math.ceil(current.height*zoom));
   pad.style.height = height+"px";
-  const ratio = Math.min(devicePixelRatio || 1, 3);
+  const ratio = Math.min(devicePixelRatio || 1, 3, 8000/width, 8000/height, Math.sqrt(14000000/(width*height)));
   canvas.width = Math.round(width*ratio);
   canvas.height = Math.round(height*ratio);
   ctx.setTransform(canvas.width/width*zoom,0,0,canvas.height/height*zoom,0,0);
@@ -58,7 +61,18 @@ function layout() {
   redraw();
 }
 
+function magnify(value) {
+  stop();
+  pad.classList.toggle("enlarged",value);
+  el("magnify").setAttribute("aria-pressed",String(value));
+  el("magnify").textContent=value?"1×":"2×";
+  el("magnify").setAttribute("aria-label",value?"필기 원래 크기":"필기 두 배 확대");
+  layout();
+}
+el("magnify").onclick=()=>magnify(!pad.classList.contains("enlarged"));
+
 function writing(draw) {
+  if(!draw && pad.classList.contains("enlarged")) magnify(false);
   drawing = draw;
   pad.classList.toggle("drawing", draw);
   el("penbar").hidden = el("redo").hidden = !draw;
@@ -73,6 +87,8 @@ export function showNote(key) {
   stop();
   if (!notes.has(key)) notes.set(key,blank());
   current = notes.get(key);
+  magnify(false);
+  el("pad-view").scrollTo(0,0);
   memo.value = current.text;
   memo.scrollTop = 0;
   writing(drawing);
@@ -243,7 +259,7 @@ el("save-note").onclick = () => {
   ctx.fillText(el("heading").textContent+" · "+el("number").textContent,24,36,width);
   ctx.translate(24,64);
   ctx.fillStyle = "#ccd6d9";
-  for(let y=31;y<height;y+=32) ctx.fillRect(0,y,width,1);
+  for(let y=32*zoom-1;y<height;y+=32*zoom) ctx.fillRect(0,y,width,1);
   ctx.fillStyle = "#204d72";
   ctx.font = "16px " + font;
   lines.forEach((line,i) => ctx.fillText(line,3,i*32+22));
