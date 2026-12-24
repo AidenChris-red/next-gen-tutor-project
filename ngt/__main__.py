@@ -9,6 +9,13 @@ from .render import render
 def main():
     p = ArgumentParser(prog="python -m ngt")
     sub = p.add_subparsers(dest="command", required=True)
+    inspect = sub.add_parser("inspect")
+    inspect.add_argument("source")
+    inspect.add_argument("--page", type=int, required=True)
+    inspect.add_argument("--item", type=int)
+    inspect.add_argument("--model")
+    inspect.add_argument("--confirm-offline-rights-zero-cost", action="store_true")
+    inspect.add_argument("--lang", choices=["ko", "en"], default="ko")
     review = sub.add_parser("proposal")
     review.add_argument("source")
     review.add_argument("file")
@@ -83,6 +90,46 @@ def main():
 
 
 def run(a):
+    if a.command == "inspect":
+        import json
+        from dataclasses import asdict
+
+        from . import problem, proposal
+
+        text = material.scope(material.read(a.source), str(a.page))[a.page]
+        offset = 0
+        if a.item is not None:
+            import re
+
+            labels = list(re.finditer(r"(?m)^[ \t]*(\d{1,3})\.\s+", text))
+            indices = [i for i, m in enumerate(labels) if int(m[1]) == a.item]
+            if len(indices) != 1:
+                raise ValueError("ambiguous or missing item")
+            i = indices[0]
+            offset = labels[i].end()
+            text = re.sub(
+                r"\[\s*\d+\s*점\s*\]\s*$",
+                "",
+                text[offset : labels[i + 1].start() if i + 1 < len(labels) else None],
+            ).rstrip()
+            if labels[0].start() != 0:
+                raise ValueError("check shared context")
+        task = problem.structure(text, a.page, offset)
+        print(json.dumps(asdict(task), ensure_ascii=False, indent=2))
+        if a.model:
+            print(
+                *proposal.generate(
+                    task,
+                    proposal.Ollama(a.model),
+                    a.confirm_offline_rights_zero_cost,
+                    a.lang,
+                ),
+                sep="\n",
+            )
+        elif not task.hold:
+            result, steps = problem.compute(task, a.lang)
+            print(*steps, result, sep="\n")
+        return
     if a.command == "proposal":
         from .proposal import review
 

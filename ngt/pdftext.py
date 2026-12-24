@@ -64,7 +64,7 @@ def restore_layout(page):
                 continue
             token = (w.text or "").translate(GLYPHS)
             right, top, bottom = (float(w.get(k)) for k in ("xMax", "yMin", "yMax"))
-            if token.endswith(("x", "a", "t")):
+            if token.endswith(("x", "a", "t", ")")):
                 candidates = [
                     (u, v)
                     for u, v in isolated
@@ -144,7 +144,7 @@ def korean_page(page: ET.Element) -> str:
                 continue
             if (
                 last is not None
-                and tokens[-1].endswith(("x", "a", "t"))
+                and tokens[-1].endswith(("x", "a", "t", ")"))
                 and value.isdigit()
             ):
                 height = float(word.get("yMax")) - float(word.get("yMin"))
@@ -154,6 +154,19 @@ def korean_page(page: ET.Element) -> str:
                     and float(word.get("yMax")) < float(last.get("yMax")) - 2
                 ):
                     value = "^" + value
+            if (
+                last is not None
+                and tokens[-1] == "log"
+                and value.isdigit()
+                and float(word.get("yMin")) - float(last.get("yMin")) > 3
+                and float(word.get("yMax")) - float(word.get("yMin"))
+                < 0.85 * (float(last.get("yMax")) - float(last.get("yMin")))
+                and last.get("xMax")
+                and 0 <= float(word.get("xMin")) - float(last.get("xMax")) < 3
+            ):
+                tokens[-1] += "_{" + value + "}"
+                last = word
+                continue
             if value == "a":
                 baseline = float(word.get("yMin"))
             elif (

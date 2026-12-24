@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parent
 FILES = {
     "SKILL.md": "skill/SKILL.md",
     "scripts/check.py": "ngt/stem.py",
+    "scripts/diagnose.py": "ngt/diagnosis.py",
     "LICENSE": "LICENSE",
     **{
         "references/" + n + ".md": "skill/references/" + n + ".md"

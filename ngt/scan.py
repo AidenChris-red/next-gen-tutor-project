@@ -2,9 +2,12 @@
 
 import csv
 import io
+import itertools
+import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -48,34 +51,91 @@ def guides(image):
     return lines
 
 
+def grid(lines):
+    """Pixel geometry only. Intersections are not mathematical coordinates."""
+
+    def merge(items):
+        kept = []
+        for pos, lo, hi in sorted(items):
+            if (
+                not kept
+                or pos - kept[-1][0] > 4
+                or abs(lo - kept[-1][1]) > 8
+                or abs(hi - kept[-1][2]) > 8
+            ):
+                kept.append((pos, lo, hi))
+        return kept[:60]
+
+    rows = merge((y, x, u) for (x, y), (u, v) in lines if y == v)
+    cols = merge((x, y, v) for (x, y), (u, v) in lines if x == u)
+    crossings = {
+        (x, y) for y, l, r in rows for x, t, b in cols if l <= x <= r and t <= y <= b
+    }
+    cells = []
+    for i, ((top, _, _), (bottom, _, _)) in enumerate(itertools.pairwise(rows)):
+        for j, ((left, _, _), (right, _, _)) in enumerate(itertools.pairwise(cols)):
+            if all((a, b) in crossings for a in (left, right) for b in (top, bottom)):
+                cells.append(
+                    {
+                        "row": i,
+                        "column": j,
+                        "box": [left, top, right - left, bottom - top],
+                    }
+                )
+    return {
+        "horizontal": rows,
+        "vertical": cols,
+        "intersection_candidates": sorted(crossings),
+        "cell_candidates": cells,
+    }
+
+
 def inspect_pdf(path, page, language, out):
+    started = time.monotonic()
     path = Path(path)
+    ext = path.suffix.lower()
     if (
-        path.suffix.lower() != ".pdf"
+        ext not in (".pdf", ".png", ".jpg", ".jpeg")
         or not path.is_file()
         or path.is_symlink()
         or not 1 <= page <= 300
         or language not in ("eng", "kor", "kor+eng")
     ):
-        raise ValueError("PDF, page 1–300, eng/kor/kor+eng")
+        raise ValueError("PDF or PNG/JPEG, page 1–300, eng/kor/kor+eng")
     with path.open("rb") as f:
         data = f.read(LIMIT + 1)
-    if not data.startswith(b"%PDF-") or len(data) > LIMIT:
-        raise ValueError("PDF ≤ 16 MiB")
+    if (ext == ".pdf" and not data.startswith(b"%PDF-")) or len(data) > LIMIT:
+        raise ValueError("Input ≤ 16 MiB")
     try:
-        png = subprocess.run(
-            [
-                sys.executable,
-                "-I",
-                Path(__file__).with_name("pdftext.py"),
-                "--page",
-                str(page),
-            ],
-            input=data,
-            capture_output=True,
-            check=True,
-            timeout=12,
-        ).stdout
+        if ext != ".pdf":
+            if page != 1:
+                raise ValueError("images use page 1")
+            with Image.open(
+                io.BytesIO(data), formats=["PNG" if ext == ".png" else "JPEG"]
+            ) as source:
+                if (
+                    source.width * source.height > 12000000
+                    or getattr(source, "n_frames", 1) != 1
+                ):
+                    raise ValueError("single image ≤12 MP")
+                source.thumbnail((2400, 2400))
+                buffer = io.BytesIO()
+                source.convert("RGB").save(buffer, format="PNG")
+                png = buffer.getvalue()
+        else:
+            png = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    Path(__file__).with_name("pdftext.py"),
+                    "--page",
+                    str(page),
+                ],
+                input=data,
+                capture_output=True,
+                check=True,
+                timeout=12,
+            ).stdout
         tsv = subprocess.run(
             ["tesseract", "stdin", "stdout", "-l", language, "--psm", "6", "tsv"],
             input=png,
@@ -84,9 +144,12 @@ def inspect_pdf(path, page, language, out):
             timeout=25,
             env={**os.environ, "OMP_THREAD_LIMIT": "1"},
         )
-        if b"Failed loading language" in tsv.stderr:
+        if (
+            not tsv.stdout.startswith(b"level\t")
+            or b"Failed loading language" in tsv.stderr
+        ):
             raise ValueError("Tesseract language pack missing")
-    except (subprocess.SubprocessError, OSError) as exc:
+    except (subprocess.SubprocessError, OSError, Image.DecompressionBombError) as exc:
         raise ValueError(
             "Check PDF permissions, page, Poppler and Tesseract language packs"
         ) from exc
@@ -97,6 +160,7 @@ def inspect_pdf(path, page, language, out):
         draw.line(pair, fill="#007770", width=2)
     rows = {}
     uncertain = 0
+    tokens = []
     for word in csv.DictReader(
         io.StringIO(tsv.stdout.decode()), delimiter="\t", quoting=csv.QUOTE_NONE
     ):
@@ -104,6 +168,14 @@ def inspect_pdf(path, page, language, out):
             continue
         key = tuple(word[k] for k in ("block_num", "par_num", "line_num"))
         left, top, w, h = (int(word[k]) for k in ("left", "top", "width", "height"))
+        tokens.append(
+            {
+                "line": key,
+                "box": [left, top, w, h],
+                "confidence": float(word["conf"]),
+                "text": word["text"],
+            }
+        )
         if float(word["conf"]) < 80:
             uncertain += 1
             draw.rectangle((left, top, left + w, top + h), outline="#c34a27", width=2)
@@ -112,6 +184,18 @@ def inspect_pdf(path, page, language, out):
     out.mkdir(parents=True, exist_ok=False)
     (out / "original.png").write_bytes(png)
     image.save(out / "review.png")
+    metadata = {
+        "page": page,
+        "size": image.size,
+        "status": "unverified",
+        "words": tokens,
+        "low_confidence": uncertain,
+        "geometry": grid(lines),
+        "elapsed_ms": round((time.monotonic() - started) * 1000),
+    }
+    (out / "layout.json").write_text(
+        json.dumps(metadata, ensure_ascii=False), encoding="utf-8"
+    )
     text = "\n".join(" ".join(row) for row in rows.values())
     (out / "draft.txt").write_text(
         f"# OCR · page {page} · UNVERIFIED · review before use\n" + text,

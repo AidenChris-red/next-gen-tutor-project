@@ -8,7 +8,7 @@ from math import erfc, sqrt
 
 import sympy as sp
 
-from . import advanced, applied, sequence
+from . import advanced, applied, problem, sequence
 
 X = sp.Symbol("x", real=True)
 INT = r"(-?\d{1,5})"
@@ -501,7 +501,23 @@ def analyze(selection: dict[int, str], lang: str = "ko"):
     for number, page in selection.items():
         for match in NUMBERED.finditer(page):
             try:
-                solved = calculus(match[2], lang)
+                task = problem.structure(match[2], number, match.start(2))
+                if task.hold:
+                    solved = (
+                        calculus(match[2], lang)
+                        if task.hold == "unmapped clauses"
+                        else None
+                    )
+                else:
+                    value, steps = problem.compute(task, lang)
+                    solved = Solution(
+                        "",
+                        value,
+                        steps,
+                        "정규화한 식 검산 통과"
+                        if lang == "ko"
+                        else "Checked normalized expression",
+                    )
             except ValueError:
                 continue
             identity = (match[1], "".join(match[2].split()))

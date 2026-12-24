@@ -46,7 +46,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.lock
-      - run: python -m unittest test_tutor test_exam test_review test_accuracy
+      - run: python -m unittest test_tutor test_exam test_review test_accuracy test_engine
       - run: python -m ngt exam examples/transfer.txt --count 7 --format docx --out result
       - run: python -m checks.score
       - run: python -m checks.variants

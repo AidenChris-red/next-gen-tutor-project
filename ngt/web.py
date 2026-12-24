@@ -73,7 +73,11 @@ def calculate(req):
         if req.get("steps", "").strip():
             from .diagnosis import diagnose
 
-            return {"steps": diagnose(req["problem"], req["steps"], req["lang"])}
+            return {
+                "steps": diagnose(
+                    req["problem"], req["steps"], req["lang"], req.get("retry", "")
+                )
+            }
         explanation = solve(
             req["problem"],
             req["level"],
