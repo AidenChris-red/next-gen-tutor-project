@@ -1,3 +1,4 @@
+import argparse
 import re
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -14,7 +15,7 @@ FILES = {
 }
 
 
-def build(path):
+def build(path, *, check=False):
     entries = {k: (ROOT / v).read_bytes() for k, v in FILES.items()}
     for k, b in entries.items():
         if len(b) > 20000 or re.search(
@@ -24,13 +25,22 @@ def build(path):
             raise ValueError(k)
     if not entries["SKILL.md"].startswith(b"---\nname: next-gen-tutor\ndescription: "):
         raise ValueError("frontmatter")
-    with ZipFile(path, "w", ZIP_DEFLATED) as z:
-        for k, b in entries.items():
-            z.writestr(ZipInfo(k), b, compress_type=ZIP_DEFLATED)
+    if not check:
+        with ZipFile(path, "w", ZIP_DEFLATED) as z:
+            for k, b in entries.items():
+                z.writestr(ZipInfo(k), b, compress_type=ZIP_DEFLATED)
     with ZipFile(path) as z:
-        if z.testzip() or {k: z.read(k) for k in z.namelist()} != entries:
+        if (
+            len(z.namelist()) != len(entries)
+            or z.testzip()
+            or {k: z.read(k) for k in z.namelist()} != entries
+        ):
             raise ValueError("ZIP")
 
 
 if __name__ == "__main__":
-    build(ROOT / "next-gen-tutor.zip")
+    parser = argparse.ArgumentParser(description="Build or verify the Agensi skill")
+    parser.add_argument(
+        "--check", action="store_true", help="verify without changing files"
+    )
+    build(ROOT / "next-gen-tutor.zip", check=parser.parse_args().check)

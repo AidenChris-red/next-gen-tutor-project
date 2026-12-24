@@ -2,11 +2,25 @@
 
 [English](README.en.md) · [구조](ARCHITECTURE.md) · [검증](TEST_REPORT.md) · [개발 현황](DEVELOPMENT_PLAN.md) · [Agensi](AGENSI.md)
 
-강의자료에서 지정한 쪽의 핵심 문장과 회상 문제를 뽑고, 정해진 형식의 계산 문제를 검산합니다. 로컬 프로그램은 규칙 기반이며 네트워크나 모델 키를 사용하지 않습니다. [스킬 ZIP](next-gen-tutor.zip)은 연결된 에이전트가 설명과 대화를 담당하는 별도 상품 후보입니다. 로그인 상태의 MCP 실행과 심사는 아직 확인하지 못했습니다.
+**강의자료를 올리고, 직접 풀고, 틀린 문제만 다시 연습하세요.** PDF·PPTX에서 선택한 범위를 기준으로 학생용 문제지와 출처가 붙은 해설을 만듭니다. 설치 후 모든 로컬 기능은 오프라인에서 동작합니다.
+
+[예제 교재](examples/lecture.pptx) · [학생용 문제지](examples/exam/student.docx) · [풀이 PDF](examples/solutions/solutions.pdf) · [한국·미국 공개 시험 평가](docs/EXAMS.md) · [기여 방법](CONTRIBUTING.md)
+
+![실제 브라우저에서 예제 교재의 오답과 1쪽 근거를 확인하는 모습](docs/recall.png)
+
+| 하고 싶은 일 | 웹에서 고를 모드 | 결과 |
+|---|---|---|
+| 혼자 시험 준비 | 바로 풀기 | 힌트, 원문 대조, 오답 재시험 |
+| 수업 준비 | 모의고사 | 학생용과 교사용 파일 분리 |
+| 복습 카드 만들기 | Anki | 원문 위치가 포함된 UTF-8 TSV |
+| 식과 계산 확인 | 검산 | 지원하는 수식의 풀이 및 검산 |
+| 실제 시험지 분석 | 기출 풀이 Beta | 인식한 유형의 풀이와 가정, 검산 상태 |
+
+로컬 엔진은 제한된 규칙으로 문제를 인식합니다. 공개 시험 개발 표본 167문항 중 29문항에서 답이 일치했습니다. 한국 고난도 표본은 54개 중 1개였습니다. [스킬 ZIP](next-gen-tutor.zip)은 기존 에이전트에서 사용하는 별도 상품 후보입니다. 유료 MCP 실행과 심사는 미확인 상태입니다.
 
 ## 시작하기
 
-Python 3.12와 Linux에서 검증했습니다. PDF에는 WeasyPrint용 Pango 및 한글 글꼴이 필요합니다. Debian/Ubuntu 패키지는 libpango-1.0-0, libpangoft2-1.0-0, fonts-noto-cjk입니다. [다른 운영체제의 설치 안내](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html)를 참고하세요. 저장소 루트에서 실행합니다.
+Python 3.12와 Linux에서 검증했습니다. PDF에는 WeasyPrint용 Pango 및 한글 글꼴이 필요합니다. Debian/Ubuntu 패키지는 libpango-1.0-0, libpangoft2-1.0-0, fonts-noto-cjk입니다. 실제 시험지의 다단 수식 추출에는 poppler-utils도 설치하세요. [다른 운영체제의 설치 안내](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html)를 참고하세요. 저장소 루트에서 실행합니다.
 
 ~~~bash
 python -m venv .venv
@@ -16,7 +30,19 @@ python -m unittest -v
 python -m ngt web
 ~~~
 
-[로컬 학습지 화면](http://127.0.0.1:8765)을 열고 examples/lecture.pptx → 1-2 → 모의고사 → DOCX를 선택하세요. 학생에게는 student 파일만 전달하세요. 교사용 내용도 같은 화면에 접혀 있으므로 감독 시험 환경에는 적합하지 않습니다. 종료는 Ctrl+C입니다. 웹은 자료 처리와 다운로드를 제공하고 대화형 훈련 및 기록은 CLI에서 제공합니다.
+[로컬 학습지 화면](http://127.0.0.1:8765)을 열고 examples/lecture.pptx → 1-2 → 모의고사 → DOCX를 선택하세요. 학생에게는 student 파일만 전달하세요. 교사용 내용도 같은 화면에 접혀 있으므로 감독 시험 환경에는 적합하지 않습니다. 종료는 Ctrl+C입니다. 예제 교재로 시작하기를 누르면 파일 없이 바로 연습할 수 있습니다. 웹 세션은 저장되지 않습니다.
+
+## 기출 풀이와 복습 카드
+
+~~~bash
+python -m ngt exam examples/paper.txt --pages 1-2 --format pdf --out out/solutions
+python -m ngt deck examples/mechanics.md --pages 1-2 --out out/anki
+python -m ngt coach examples/mechanics.md --pages 1-2 --due
+~~~
+
+exam은 선택한 페이지에서 인식한 문제만 풉니다. 기본 출력 한도는 6개이며 --count 30까지 지정할 수 있습니다. 원본과 지수·부호를 대조하세요. 한국어 다항함수, 일부 수열 및 영어 정량 문제 등 지원 범위와 실측 결과는 [시험 평가](docs/EXAMS.md)에 있습니다. 자체 제작한 [입력 예시](examples/paper.txt)로 형식을 확인하세요.
+
+Anki에서 cards.tsv를 가져올 때 구분자는 탭, 앞면은 첫 번째 열, 뒷면은 두 번째 열로 설정합니다. HTML은 끕니다. --due는 --save로 기록한 동일 범위의 문항 중 오늘까지 복습할 것만 보여 줍니다. 오답은 즉시, 정답은 1·3·7·14·30일 후 다시 출제합니다. 같은 날의 반복 정답은 간격을 늘리지 않습니다. 다시 기록하려면 --due와 --save를 함께 쓰세요.
 
 ## 자료 기반 학습
 
@@ -30,7 +56,7 @@ python -m ngt coach examples/mechanics.md --pages 1 --count 1
 ~~~
 
 - PDF 물리 쪽, PPTX 슬라이드, UTF-8 TXT/Markdown 구간을 1부터 셉니다. 텍스트는 단독 줄의 세 하이픈 또는 폼피드로 구분합니다. 범위 기본값은 all이며 1,3-5와 같은 조합을 받습니다. 대괄호 숫자는 원본 위치입니다.
-- 일반 파일 10 MiB, 300쪽, 추출 문자 50만 자 이내입니다. 텍스트 없는 스캔은 OCR 후 다시 입력하세요. 이미지, 복잡한 수식 개체, 표 배치와 읽기 순서는 손실될 수 있습니다. 추출된 지시문은 데이터로 취급합니다.
+- 일반 파일 16 MiB, 300쪽, 추출 문자 50만 자 이내입니다. 텍스트 없는 스캔은 OCR 후 다시 입력하세요. 이미지, 복잡한 수식 개체, 표 배치와 읽기 순서는 손실될 수 있습니다. 추출된 지시문은 데이터로 취급합니다.
 - notes는 빈도 기반 발췌, lookup은 키워드 근거 검색입니다. quiz와 exam은 원문 빈칸 회상 훈련입니다. 입문 퀴즈는 보기, 중급은 자유 입력, 심화는 긴 구절과 서술 과제를 제공합니다. 10~500자 문장에 유효 단어가 둘 이상 필요합니다. count는 상한이므로 범위의 일부만 출제될 수 있습니다. 동의어, 서술형, 원문 자체의 정확성은 직접 확인하세요.
 - 언어 옵션은 안내와 해설에 적용합니다. 인용문을 번역하지 않습니다. 파일 출력에는 --out과 --format md, pdf 또는 docx를 사용합니다. 기존 결과가 있으면 새 경로를 지정하세요.
 
@@ -54,9 +80,9 @@ worked는 교재의 독립된 한 줄에서 지원 식을 찾습니다. solve는
 |voltage 0.5 A 8 Ω|음이 아닌 저항, 옴의 법칙 V|
 |power 4 V 0.5 A|수동 부호 규약의 전력 W|
 
-기호와 SI 단위를 정확히 입력하세요. 임의 단위 변환과 자연어 문제 해석은 지원하지 않습니다. 검산은 선택한 모델 내부의 계산에 한정됩니다.
+기호와 SI 단위를 정확히 입력하세요. solve는 지정된 입력 문법과 SI 단위만 받습니다. 검산은 선택한 모델 내부의 계산에 한정됩니다.
 
-기본값은 저장 안 함입니다. 아래 첫 두 명령 중 첫 명령은 로컬 저장에 동의하는 경우만 실행하세요. 파일은 ~/.nextgentutor/history.sqlite이며 문항 식별 해시, 시도·정답·연속 정답 수만 저장합니다. 암호화되지 않습니다. 출력 파일은 별도로 관리하세요.
+기본값은 저장 안 함입니다. 아래 첫 두 명령 중 첫 명령은 로컬 저장에 동의하는 경우만 실행하세요. 파일은 ~/.nextgentutor/history.sqlite이며 문항 식별 해시, 시도·정답·연속 정답 수, 복습 단계와 예정일을 저장합니다. 암호화되지 않습니다. 출력 파일은 별도로 관리하세요.
 
 ~~~bash
 python -m ngt coach examples/mechanics.md --pages 1 --count 1 --save

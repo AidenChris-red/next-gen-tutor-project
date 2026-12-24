@@ -27,3 +27,11 @@ Consent is per CLI invocation. No names, source paths or raw answers are stored.
 ## Agent path
 
 The text-only ZIP uses the buyer's agent and its document access. Sharing files in that host is separate from local use and subject to host policies. Only the self-contained stem script runs as Python. See [Agensi](AGENSI.md) for tool discovery and approval. The optional Python host interface uses discover, quote and execute as internal method names. They are not MCP commands. A trusted adapter would supply inline schemas and bind a quote ticket to an immutable request. The local reference helper only checks literal passage presence in supplied text. The host must verify source identity and relevance.
+
+## Study desk additions
+
+- terms normalizes Unicode, strips selected Korean particles for lookup and masks whole terms. This is heuristic token matching.
+- deck emits a two-field Anki text import. The client holds the active round in memory. Same-origin /check compares an attempted answer against a card supplied by the same client. Self-study grading is unsuitable for certification or remote testing.
+- history updates counters and calendar stages in one SQLite transaction. Old progress rows without a date start due. Browser sessions never call the persistence layer.
+- pdftext is a separate isolated PDF worker. It uses installed Poppler tools when available and pypdf otherwise. The Korean two-column adapter infers some powers and indices from coordinates and converts a small subset of font glyphs. An unknown glyph or wrong reading order can still invalidate an expression.
+- exam matches restricted sentence structures and delegates residue-class counting to sequence. It does not use answer files, query a remote service or identify a paper by hash. checks/benchmark.py emits the PDF digest and predicted values for independent review. The Agensi candidate continues to include only the original standalone checker.
