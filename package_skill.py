@@ -28,7 +28,7 @@ def build(path, *, check=False):
     if not check:
         with ZipFile(path, "w", ZIP_DEFLATED) as z:
             for k, b in entries.items():
-                z.writestr(ZipInfo(k), b, compress_type=ZIP_DEFLATED)
+                z.writestr(ZipInfo(k), b, compress_type=ZIP_DEFLATED, compresslevel=9)
     with ZipFile(path) as z:
         if (
             len(z.namelist()) != len(entries)

@@ -187,7 +187,7 @@ body.focus main { display:block }
   .toolbar button { min-height:40px }
 }
 @media print {
-  .teacher, .past { display:none!important }
+  .teacher, .editor, .past { display:none!important }
   textarea::placeholder { color:transparent }
   #memo { overflow:hidden }
 }
@@ -216,3 +216,4 @@ body.focus main { display:block }
   #scratch .tools { flex-wrap:wrap }
 }
 @media print { #penbar { display:none!important } }
+#steps,.editor textarea { display:block; width:100%; padding:10px; background:#fffefa; border:1px solid var(--hair); border-radius:6px; font-size:16px; line-height:1.55; resize:vertical; margin:6px 0 14px }

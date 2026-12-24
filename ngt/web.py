@@ -70,6 +70,10 @@ def calculate(req):
     from .stem import solve
 
     try:
+        if req.get("steps", "").strip():
+            from .diagnosis import diagnose
+
+            return {"steps": diagnose(req["problem"], req["steps"], req["lang"])}
         explanation = solve(
             req["problem"],
             req["level"],
@@ -84,6 +88,8 @@ def calculate(req):
 
 def handle(req):
     data = base64.b64decode(req["data"], validate=True)
+    if data.startswith("# OCR · page ".encode()) and b"UNVERIFIED" in data[:200]:
+        raise InputError("원본과 대조해 OCR 오류를 수정한 후 첫 줄의 경고를 지우세요.")
     try:
         pages = material.parse(req["name"], data)
     except ValueError:
@@ -137,12 +143,34 @@ def handle(req):
             int(req["count"]),
             req["focus"],
         )
+    return documents(docs, req["format"])
+
+
+def revise(req):
+    docs = {}
+    for role in ("student", "teacher"):
+        text = req[role]
+        rows = text.strip().splitlines()
+        if (
+            not rows
+            or len(text) > 30000
+            or len(rows) > 300
+            or any(len(row) > 1200 or not row.isprintable() for row in rows)
+        ):
+            raise InputError(
+                "제목과 본문을 확인하세요. 각 문서 최대 300줄, 3만 자입니다."
+            )
+        docs[role] = rows
+    return documents(docs, req["format"], edited=True)
+
+
+def documents(docs, fmt, edited=False):
     return {
         "docs": {
             k: {
                 "preview": "\n".join(lines),
                 "bytes": base64.b64encode(
-                    render(lines, req["format"], role=k)
+                    render(lines, fmt, role=k, edited=edited)
                 ).decode(),
             }
             for k, lines in docs.items()
@@ -184,6 +212,7 @@ class Handler(BaseHTTPRequestHandler):
             "/check": check_answer,
             "/calculate": calculate,
             "/page": render_page,
+            "/revise": revise,
         }
         if (
             not self.allowed()

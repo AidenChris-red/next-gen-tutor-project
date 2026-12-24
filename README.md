@@ -29,7 +29,7 @@
 | 식과 계산 확인 | 검산 | 지원하는 수식의 풀이 및 검산 |
 | 실제 시험지 분석 | 기출 풀이 Beta | 인식한 유형의 풀이와 가정, 검산 상태 |
 
-로컬 엔진은 제한된 규칙으로 문제를 인식합니다. 공개 시험 개발 표본 167문항 중 29문항에서 답이 일치했습니다. 한국 고난도 표본은 54개 중 1개였습니다. [스킬 ZIP](next-gen-tutor.zip)은 기존 에이전트에서 사용하는 별도 상품 후보입니다. 유료 MCP 실행과 심사는 미확인 상태입니다.
+로컬 엔진은 제한된 규칙으로 문제를 인식합니다. 공개 시험 개발 표본 167문항 중 43문항에서 답이 일치했습니다. 한국 고난도는 2/54, 미사용 수능 문항은 2/18입니다. [평가 근거](docs/EXAMS.md)를 확인하세요. [스킬 ZIP](next-gen-tutor.zip)은 기존 에이전트에서 사용하는 별도 상품 후보입니다. 유료 MCP 실행과 심사는 미확인 상태입니다.
 
 ## 시작하기
 
@@ -114,3 +114,31 @@ train도 --save를 받습니다. --review는 같은 교재와 빈칸의 연속 �
 [강의자료](examples/lecture.pptx) · [노트](examples/notes.md) · [학생용](examples/exam/student.docx) · [교사용](examples/exam/teacher.docx) · [검산 PDF](examples/worked/teacher.pdf) · [가상 복습 기록](examples/progress.pdf)
 
 [MIT](LICENSE) · [의존성](DEPENDENCIES.md)
+
+## 판독과 풀이 확인
+
+~~~bash
+python -m ngt exam examples/transfer.txt --count 7
+python -m ngt proposal examples/transfer.txt examples/proposal.json --pages 1
+python -m ngt scan examples/scan.pdf --page 1 --ocr eng --out out/scan
+python -m checks.score
+python -m checks.variants
+~~~
+
+- [자체 제작 7문항](examples/transfer.txt)과 [해설 PDF](examples/transfer/solutions.pdf), [DOCX](examples/transfer/solutions.docx)를 제공합니다. 기출 풀이에는 번호와 배점이 있는 문항을 사용하세요. 한국어 문장 일부에서 다항식 극값, 실근 개수, 넓이, 변위, 내적, 힘과 두 저항 회로를 처리합니다. 기호가 불분명하거나 지원하지 않는 조건이면 풀이가 생략될 수 있습니다.
+- proposal은 [예제 JSON](examples/proposal.json)처럼 사용자나 모델이 제시한 후보의 인용과 계산을 따로 검사합니다. 원문에 맞는 모델인지 확인하세요. 외부 모델 호출은 없습니다.
+- scan은 Poppler와 Tesseract가 필요합니다. Ubuntu에서 tesseract-ocr, tesseract-ocr-eng, tesseract-ocr-kor를 설치하고 한글은 --ocr kor+eng을 사용합니다. original.png와 review.png의 주황색 단어와 녹색 선을 대조하세요. 검토가 끝나면 draft.txt를 복사해 오류를 고치고 첫 경고 줄을 지운 뒤 입력하세요. 도형의 의미, 손글씨, 표의 셀과 그래프 수치를 자동 판정하지 않습니다.
+- 웹의 **교재 보기 → 직접 검산**에서 정수 계수 일차·이차방정식을 넣고 풀이 단계를 한 줄씩 쓰세요. 해집합이 처음 바뀐 단계와 힌트를 제공합니다. 같은 해집합만으로 모든 논리 전개가 옳다고 보장할 수 없습니다.
+- 퀴즈·모의고사·수식 검산을 만들고 **강사 편집**을 여세요. 난이도는 생성 전에 설정합니다. 문제와 해설을 따로 편집하고 두 파일 다시 만들기를 누릅니다. DOCX 본문의 [[x² + 1]]은 Word 수식 개체가 됩니다. 편집 후 번호, 난이도, 정답과 학생용 파일을 직접 검토하세요.
+
+## Windows 11 준비
+
+저장소에서 아래 명령을 실행하세요. 이후에는 run-windows.cmd로 시작할 수 있습니다. PDF 출력에는 [WeasyPrint Windows용 라이브러리](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html#windows)가 필요합니다. PDF 원본 보기와 OCR은 해당 실행 파일을 PATH에서 찾을 수 있어야 합니다.
+
+~~~powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.lock
+.\run-windows.cmd
+~~~
+
+Windows x64용 패키지 다운로드를 확인했습니다. Windows 실기기 실행은 아직 검증하지 않았습니다.

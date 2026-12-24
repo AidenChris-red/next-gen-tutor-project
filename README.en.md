@@ -52,7 +52,7 @@ Worked reads standalone lines in the [sample syntax](examples/lab.txt). Solve ac
 
 Only coach and train with --save persist progress. The unencrypted ~/.nextgentutor/history.sqlite stores hashed identifiers, counters, review stages and due dates. Use `python -m ngt history show --lang en` for progress or `python -m ngt history delete` to remove it. Exports remain. Use --review with study or coach to prioritize cards with fewer than two consecutive matches.
 
-Legacy prompt generation still runs dependency-free with `python tutor.py --topic Git --question "What is a branch?"`. Grok, Gemini, OCR, transcription and slide editing remain ideas. [MIT](LICENSE) · [Dependency notes](DEPENDENCIES.md).
+Legacy prompt generation still runs dependency-free with `python tutor.py --topic Git --question "What is a branch?"`. Grok, Gemini, transcription and slide editing remain ideas. [MIT](LICENSE) · [Dependency notes](DEPENDENCIES.md).
 
 
 ## Practice and review
@@ -66,3 +66,20 @@ python -m ngt coach examples/mechanics.md --lang en --due
 ~~~
 
 Import cards.tsv into Anki as plain text with tab separation. The exam beta recognizes a small set of full question patterns. Unmatched questions are unsolved. Verify source notation before relying on a solution.
+
+## Reliability and review
+
+On the [development set](docs/EXAMS.md) 43/167 responses matched, including 2/54 hard Korean questions. On the held-out Korean papers only 2/18 matched. All other held-out questions were unanswered. This is a limited study aid.
+
+~~~bash
+python -m ngt exam examples/transfer.txt --lang en --count 7
+python -m ngt proposal examples/transfer.txt examples/proposal.json --pages 1 --lang en
+python -m ngt scan examples/scan.pdf --page 1 --ocr eng --out out/scan
+python -m checks.score
+python -m checks.variants
+~~~
+
+- The added templates cover selected Korean calculus, vector, motion and resistor questions. Check the [sample answers](examples/transfer/solutions.pdf). Proposal mode checks a supplied JSON quotation and its calculation separately. The choice of model remains unverified. No external model is called.
+- Install Poppler and Tesseract with the requested language data for optional OCR. Compare original.png and review.png. Orange boxes mark low-confidence words and green strokes mark long horizontal or vertical segments. Correct draft.txt and remove its warning only after checking. Graph values, handwriting and table semantics need human review.
+- In the source viewer enter real linear or quadratic equations with integer coefficients, one per line, for first-error feedback. After generation use 강사 편집 to edit learner and teacher copies. Review answers manually. Use [[x² + 1]] in a DOCX body for an editable Word equation.
+- On Windows create the environment with `py -3.12 -m venv .venv`, run `.venv\Scripts\python.exe -m pip install -r requirements.lock` then start run-windows.cmd. Install native WeasyPrint dependencies for PDF export. Windows wheel availability was checked. Native execution is pending.

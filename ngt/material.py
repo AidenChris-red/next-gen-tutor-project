@@ -88,6 +88,10 @@ def extract(ext, data):
 
         pages = ["\n".join(lines(s.shapes)) for s in Presentation(BytesIO(data)).slides]
     else:
+        if data.decode("utf-8-sig").lstrip().startswith(
+            "# OCR · page "
+        ) and "UNVERIFIED" in data[:200].decode("utf-8-sig", errors="ignore"):
+            raise ValueError("Review OCR before use")
         pages = re.split(r"\f|(?m:^[ \t]*---[ \t]*\r?$)", data.decode("utf-8-sig"))
     return validate(pages)
 

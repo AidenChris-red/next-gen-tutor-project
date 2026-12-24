@@ -25,7 +25,7 @@ def chart(rows):
     return buf.getvalue()
 
 
-def render(lines, fmt, stats=(), *, role=""):
+def render(lines, fmt, stats=(), *, role="", edited=False):
     title, *body = lines
     table = (
         [("ID", "Hits", "Attempts", "Streak")]
@@ -65,7 +65,25 @@ def render(lines, fmt, stats=(), *, role=""):
         doc.add_heading(title, 0)
         for group in groups:
             for i, s in enumerate(group):
-                para = doc.add_paragraph(s)
+                para = doc.add_paragraph()
+                if edited:
+                    from docx.oxml import OxmlElement
+
+                    for pos, part in enumerate(
+                        re.split(r"\[\[([^\[\]]{1,240})\]\]", s)
+                    ):
+                        if pos % 2 == 0:
+                            para.add_run(part)
+                            continue
+                        math = OxmlElement("m:oMath")
+                        run = OxmlElement("m:r")
+                        value = OxmlElement("m:t")
+                        value.text = part
+                        run.append(value)
+                        math.append(run)
+                        para._p.append(math)
+                else:
+                    para.add_run(s)
                 para.paragraph_format.keep_with_next = i < len(group) - 1
         if graph:
             doc.add_picture(BytesIO(graph), width=Inches(6))

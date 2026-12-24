@@ -65,6 +65,9 @@ def practice(page, width):
     page.fill("#attempt", "-3,3")
     page.click('#calculate button[value="no"]')
     expect(page.locator("#calculation")).to_contain_text("정답")
+    page.fill("#steps", "x²=9\nx=3")
+    page.click('#calculate button[value="no"]')
+    expect(page.locator("#calculation")).to_contain_text("해 누락")
     page.keyboard.press("Escape")
     page.fill("#answer", "가속도")
     page.click("#check")
@@ -100,6 +103,19 @@ def papers(page, width):
     page.click("#go")
     expect(page.locator("#result")).to_contain_text("-3/2", timeout=15000)
     assert not page.locator("details").last.evaluate("e=>e.open")
+    page.click(".editor summary")
+    page.locator(".editor textarea").first.fill("문제지\n1. [[x² + 1]]")
+    page.locator(".editor textarea").last.fill("비공개 해설\n수정한 정답")
+    page.click(".editor button")
+    expect(page.locator("#status")).to_contain_text("강사 편집본")
+    assert "수정한 정답" not in page.locator(".student").text_content()
+    with page.expect_download() as edited:
+        page.locator("a").first.click()
+    from zipfile import ZipFile
+
+    with ZipFile(edited.value.path()) as doc:
+        xml = doc.read("word/document.xml").decode()
+        assert "m:oMath" in xml and "수정한 정답" not in xml
     upload(page, "examples/force/teacher.pdf")
     page.click("#reference")
     expect(page.locator("#excerpt img")).to_be_visible(timeout=15000)

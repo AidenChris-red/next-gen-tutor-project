@@ -49,3 +49,12 @@ ZIP SHA-256은 379e0f3ba553f6c61827d884f5198f534c2d59367cfe3f7c97b9d48a42496e6f 
 - 대각선 입력 중 스크롤 고정, 회전 전후 가로·세로 비율, 지우기와 실행 취소·복구 후 픽셀을 확인했습니다.
 - 펜 전용 모드에서 손가락 입력이 남지 않는지 검사했습니다. 같은 길이의 획에 모의 필압 0.12와 0.95를 넣고 높은 필압의 잉크 픽셀이 1.4배 넘는지 검사했습니다. 저장한 PNG에서 적색 잉크도 확인했습니다.
 - [태블릿 예시](docs/tablet.png)는 브라우저에 터치 좌표를 입력해 캡처했습니다. iPadOS Safari, 실제 펜의 지연 시간과 손바닥 인식은 실기기 검증이 필요합니다.
+
+## 정확도 개선판
+
+- Linux Python 3.12에서 make check로 기존 116개와 추가 26개를 합한 142개를 통과했습니다. Ruff, 포맷과 스킬 ZIP 대조도 포함합니다. 고의로 잘못된 응답을 삽입한 채점기 테스트의 오답 로그는 실제 시험 성적과 구분합니다.
+- make browser-check에서 모바일·데스크톱·태블릿 검사를 통과했습니다. 해가 누락된 풀이의 첫 오류를 확인하고 강사 편집 후 실제 학생용 DOCX 안의 수식 XML과 교사용 비밀 문구 제외를 확인했습니다. Word 앱에서의 상호작용은 미검증입니다.
+- 자체 제작 스캔 PDF를 Poppler와 Tesseract eng로 판독했습니다. 그래프 일부를 텍스트로 잘못 인식해 원본과 검토용 표시를 분리하고 경고가 남아 있는 초안의 재입력을 차단했습니다. kor 언어팩과 손글씨는 검증하지 못했습니다.
+- checks.benchmark로 기존 30세트와 미사용 2세트를 처리하고 python -m checks.score로 분리 채점했습니다. [평가 보고서](docs/EXAMS.md)를 참고하세요. python -m checks.variants에서 89개 수치 변형을 모두 통과했습니다.
+- Windows CPython 3.12 x64용 패키지 다운로드 검사는 pip download --only-binary=:all: --platform win_amd64 --python-version 312 --implementation cp --abi cp312 -r requirements.lock로 통과했습니다. Windows 실행 전용 작업을 GitHub Actions에 추가했습니다. 실제 Windows와 외부 CI의 통과 여부는 확인하지 않았습니다.
+- python package_skill.py로 ZIP을 7,397바이트에서 7,065바이트로 줄였습니다. 허용 파일과 MIT 원문 대조, 비밀 문자열 검사, 별도 폴더에서 스크립트 실행을 확인했습니다. Agensi 공개 목록 조회에 성공했지만 계정별 검색에는 인증이 필요합니다.

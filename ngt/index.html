@@ -118,6 +118,8 @@
         <form id="calculate">
           <label>일차·이차방정식 또는 SI 계산<input id="expression" placeholder="예) x² − 9 = 0" required maxlength="150"></label>
           <label>내 답 (선택)<input id="attempt" placeholder="예) -3, 3" maxlength="200"></label>
+          <label>풀이 단계 (선택)<textarea id="steps" rows="3" maxlength="1452" placeholder="정수 계수 방정식을 한 줄에 하나씩"></textarea></label>
+          <small>단계 입력 시 힌트와 풀이 확인 모두 첫 오류만 진단합니다.</small>
           <div class="actions"><button class="hint" type="submit" value="yes">힌트</button><button type="submit" class="primary" value="no">풀이 확인</button></div>
         </form>
         <output id="calculation"></output>

@@ -36,3 +36,7 @@ Reviewed [What you can sell](https://www.agensi.io/docs/what-you-can-sell), [Cre
 A study session without enrichment uses zero paid tools. One Exa search, 1,000 narration characters and one image would total about $0.0624 at these displayed rates. Pricing can change. Only a fresh quote applies. Keep estimates out of SKILL.md.
 
 The candidate is one root SKILL.md and five supporting text files. Website limits are 50 MB and 1,000 files. Agent upload limits are 5 MB and 100 text files. Delivery is text only. The independent checker is below the 20 KB script guideline and imports no sibling files. Bundled scripts cannot call Agensi tools. No upload, review, title reservation, ownership clearance by Agensi or listing activation has occurred.
+
+## 2.1 candidate check
+
+Rechecked the public MCP endpoint with tools/list. It returned 33 tools and the expected discovery, quoting and execution parameter names. Calling find_tools with the generic query “web search” and limit 1 returned a sign-in requirement. No buyer login, skill installation, quotation, provider execution or listing submission occurred. The 7,065-byte ZIP contains six text files. It excludes the desktop polynomial solver, OCR and classroom UI. The optional local proposal command works with a manually supplied file and is separate from Agensi.

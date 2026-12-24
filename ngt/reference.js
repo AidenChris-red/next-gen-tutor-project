@@ -78,7 +78,7 @@ export function installReader(getSource, post) {
     output.textContent = "계산 중…";
     try {
       const data = await post("/calculate", {
-        problem: el("expression").value.trim(), answer:el("attempt").value.trim(),
+        steps:el("steps").value, problem: el("expression").value.trim(), answer:el("attempt").value.trim(),
         lang:el("lang").value, level:el("level").value,
         hint:event.submitter?.value || "no"
       });

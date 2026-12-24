@@ -9,6 +9,16 @@ from .render import render
 def main():
     p = ArgumentParser(prog="python -m ngt")
     sub = p.add_subparsers(dest="command", required=True)
+    review = sub.add_parser("proposal")
+    review.add_argument("source")
+    review.add_argument("file")
+    review.add_argument("--pages", required=True)
+    review.add_argument("--lang", choices=["ko", "en"], default="ko")
+    scan = sub.add_parser("scan")
+    scan.add_argument("file")
+    scan.add_argument("--page", type=int, required=True)
+    scan.add_argument("--ocr", choices=["eng", "kor", "kor+eng"], default="eng")
+    scan.add_argument("--out", type=Path, required=True)
     for cmd in (
         "deck",
         "study",
@@ -73,6 +83,16 @@ def main():
 
 
 def run(a):
+    if a.command == "proposal":
+        from .proposal import review
+
+        for line in review(a.source, a.pages, a.file, a.lang):
+            print(line)
+        return
+    if a.command == "scan":
+        from .scan import inspect_pdf
+
+        return inspect_pdf(a.file, a.page, a.ocr, a.out)
     if a.command == "web":
         from .web import serve
 

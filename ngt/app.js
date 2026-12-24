@@ -197,6 +197,7 @@ function showDocuments(docs,format,english) {
     block.append(node("summary",name),copy);
     result.append(block,link);
   }
+  if (docs.student && docs.teacher) editor(docs,format,english);
   el("scratch").hidden = false;
   showNote("doc:"+revision);
 }
@@ -406,3 +407,38 @@ for(const type of ["dragover","dragleave","drop"]) el("drop").addEventListener(t
 installReader(() => source,post);
 options();
 inspect(null,true);
+
+function editor(docs,format,english) {
+  const panel=node("details","","editor");
+  panel.append(node("summary",english?"Instructor editor":"강사 편집"));
+  panel.append(node("p",english?"Review question numbers and key after changes. Use [[x² + 1]] for editable DOCX math.":"난이도에 맞게 문항을 고치고 번호와 해설을 함께 확인하세요. 수정 후 자동 검산은 없습니다. DOCX에서는 [[x² + 1]]처럼 수식을 감싸면 편집할 수 있습니다."));
+  const fields={};
+  for (const role of ["student","teacher"]) {
+    const label=node("label",english?role:roles[role]);
+    const field=node("textarea");
+    field.rows=8;
+    field.maxLength=30000;
+    field.value=docs[role].preview;
+    fields[role]=field;
+    label.append(field);
+    panel.append(label);
+  }
+  const apply=action(english?"Rebuild both files":"두 파일 다시 만들기");
+  apply.onclick=async () => {
+    const token=revision;
+    apply.disabled=true;
+    try {
+      const data=await post("/revise",{format,student:fields.student.value,teacher:fields.teacher.value});
+      if (token!==revision) return;
+      urls.forEach(url=>URL.revokeObjectURL(url));
+      urls.length=0;
+      result.replaceChildren();
+      showDocuments(data.docs,format,english);
+      el("status").textContent=english?"Edited · check answers manually":"강사 편집본 · 정답과 번호를 직접 확인하세요.";
+    } catch(error) {
+      if (token===revision) report(error);
+    } finally { apply.disabled=false; }
+  };
+  panel.append(apply);
+  result.append(panel);
+}
