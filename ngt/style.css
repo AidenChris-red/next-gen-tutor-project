@@ -191,3 +191,28 @@ body.focus main { display:block }
   textarea::placeholder { color:transparent }
   #memo { overflow:hidden }
 }
+
+/* Writing surface. Keep gestures outside the paper available for scrolling. */
+#penbar, .swatches, .weights { display:flex; align-items:center; gap:2px }
+#penbar { flex-wrap:wrap; margin:10px 0 0; padding:4px; background:#f3f1e9; border:1px solid #dedbcf; border-radius:10px }
+#penbar button { font-size:13px; padding:0 9px; min-width:40px; height:40px; justify-content:center; border:1px solid transparent; border-radius:7px; touch-action:manipulation }
+#penbar button[aria-pressed=true] { background:#fffefa; border-color:#a5b6ad; color:#184e42; box-shadow:0 1px 3px #26342213 }
+.swatches button:after,.weights button:after { content:""; background:currentColor; border-radius:12px; width:18px; height:18px }
+.swatches button:nth-child(1) { color:#224d81!important }
+.swatches button:nth-child(2) { color:#242d2a!important }
+.swatches button:nth-child(3) { color:#b04228!important }
+.weights button:after { height:3px; transform:rotate(-28deg) }
+.weights button:first-child:after { height:1.5px }
+.weights button:last-child:after { height:5px }
+#redo { transform:scaleX(-1) }
+#eraser { margin-left:auto }
+#ink { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent }
+#pad.drawing #memo { pointer-events:none }
+#pad.drawing #ink.erasing { cursor:cell }
+#pad { min-height:128px }
+#memo { position:absolute; inset:0; height:100% }
+@media (any-pointer:coarse) {
+  #scratch .tools button, #penbar button { min-width:44px; height:44px }
+  #scratch .tools { flex-wrap:wrap }
+}
+@media print { #penbar { display:none!important } }

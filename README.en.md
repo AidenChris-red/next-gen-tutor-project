@@ -12,6 +12,8 @@ Select pages from lecture material, build a retrieval practice sheet and check s
 
 Start with the exercise on the first page. Open **교재 보기** to review the source and enter `x² − 9 = 0` with `-3,3` in the calculator. Original PDF zoom needs Poppler's pdfinfo and pdftoppm. PPTX displays extracted text. The controls are in Korean. Choose English for generated instructions and feedback.
 
+On touch screens at least 600 CSS pixels wide, [handwriting](docs/tablet.png) starts enabled. Pick a color and width, then write with a finger or stylus. 펜 전용 accepts only events the browser identifies as pen input. Turn it off for a capacitive stylus. Tap a stroke with 획 지우기 to erase it. Scroll outside the pad. Handwriting is an image. Enter answers separately for grading.
+
 Type or draw in the notebook, undo a stroke and download each note as a PNG before starting another activity or closing the tab. Notes live in tab memory. Printing a mock exam hides the teacher section even if expanded.
 
 Exam reports flag missing symbols, truncated output and possible omissions among Korean items with readable numbers and point markers. Compare against the original for completeness.

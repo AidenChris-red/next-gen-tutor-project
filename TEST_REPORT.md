@@ -41,3 +41,11 @@ ZIP SHA-256은 379e0f3ba553f6c61827d884f5198f534c2d59367cfe3f7c97b9d48a42496e6f 
 - Playwright 이벤트에 내장 append를 직접 등록하면 예외가 나서 콜백으로 감싼 뒤 재검사했습니다. Ruff에서 지적한 테스트 입력과 import 순서도 수정했습니다.
 - `python -m ngt study examples/mechanics.md --pages 1-2 --mode exam --count 6 --format pdf --out new-print`로 만드는 [학생용](examples/print/student.pdf)과 [교사용](examples/print/teacher.pdf)은 각각 A4 한 쪽입니다. 한글 텍스트, 번호와 필기 여백을 검토했습니다.
 - PDF 권한 검사 변경 후 로컬 원본 30세트에 checks.benchmark를 재실행해 이전 CSV와 바이트 단위로 일치함을 확인했습니다. [기존 평가](docs/EXAMS.md)는 개발 표본이며 정답률 상승이나 해설의 교육 효과를 보여 주지 않습니다. 미표시 후보는 번호와 배점을 읽은 일부 문항만 대상으로 합니다.
+
+## 태블릿 필기
+
+`make browser-check`에 checks/tablet.py를 연결했습니다. Chromium 터치 에뮬레이션에서 1024×768, 화면 배율 2로 입력하고 820×1180으로 회전했습니다. 빠르게 그은 직후 지우개 탭이 누락되던 현상을 캔버스의 기본 터치 동작을 차단해 수정했습니다.
+
+- 대각선 입력 중 스크롤 고정, 회전 전후 가로·세로 비율, 지우기와 실행 취소·복구 후 픽셀을 확인했습니다.
+- 펜 전용 모드에서 손가락 입력이 남지 않는지 검사했습니다. 같은 길이의 획에 모의 필압 0.12와 0.95를 넣고 높은 필압의 잉크 픽셀이 1.4배 넘는지 검사했습니다. 저장한 PNG에서 적색 잉크도 확인했습니다.
+- [태블릿 예시](docs/tablet.png)는 브라우저에 터치 좌표를 입력해 캡처했습니다. iPadOS Safari, 실제 펜의 지연 시간과 손바닥 인식은 실기기 검증이 필요합니다.

@@ -299,7 +299,7 @@ function round(cards,lang,level,auto=false) {
     actions.append(submit);
     form.append(row,feedback,actions);
     result.append(form);
-    if (!auto && !mobile.matches) answer.focus({preventScroll:true});
+    if (!auto && !mobile.matches && !matchMedia("(any-pointer: coarse)").matches) answer.focus({preventScroll:true});
     form.onsubmit = async event => {
       event.preventDefault();
       if (submit.disabled) return;

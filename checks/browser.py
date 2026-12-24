@@ -186,4 +186,8 @@ if __name__ == "__main__":
             assert not errors, errors
             print(width, "retry, deck and exam OK", flush=True)
             page.close()
+        if "--serve" in sys.argv:
+            from checks.tablet import handwriting
+
+            handwriting(browser, url)
         browser.close()

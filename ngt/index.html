@@ -72,7 +72,22 @@
             <button id="type" aria-pressed="true">글자</button>
             <button id="draw" aria-pressed="false">펜</button>
             <button id="undo" aria-label="획 되돌리기" title="획 되돌리기" disabled><span data-icon="undo"></span></button>
+            <button id="redo" hidden disabled aria-label="획 다시 실행" title="획 다시 실행"><span data-icon="undo"></span></button>
             <button id="save-note" title="노트 PNG 저장" aria-label="노트 PNG 저장"><span data-icon="download"></span></button>
+          </div>
+          <div id="penbar" aria-label="필기 도구" role="group" hidden>
+            <div class="swatches">
+              <button data-color="#224d81" aria-label="남색 잉크" aria-pressed="true"></button>
+              <button data-color="#242d2a" aria-label="먹색 잉크" aria-pressed="false"></button>
+              <button data-color="#b04228" aria-label="적색 잉크" aria-pressed="false"></button>
+            </div>
+            <div class="weights">
+              <button data-size="1.4" aria-label="가는 펜" aria-pressed="false"></button>
+              <button data-size="2.4" aria-label="보통 펜" aria-pressed="true"></button>
+              <button data-size="4" aria-label="굵은 펜" aria-pressed="false"></button>
+            </div>
+            <button id="eraser" aria-pressed="false">획 지우기</button>
+            <button id="stylus" aria-pressed="false" title="손가락 입력 차단">펜 전용</button>
           </div>
           <div id="pad">
             <textarea id="memo" maxlength="2000" aria-label="풀이 노트" rows="4" placeholder="여기에 자유롭게 풀이를 적어보세요."></textarea>
@@ -117,7 +132,7 @@
     <h2>학습 노트 사용법</h2>
     <p>예제 교재에서 바로 풀어보거나 파일을 끌어 놓으세요. <b>쪽 선택</b>에서 필요한 쪽만 체크하고 학습을 시작할 수 있습니다.</p>
     <p>빈칸은 원문과 대조합니다. 동의어는 직접 확인하세요. 답을 입력하고 Enter를 누르면 채점하고, 다시 누르면 다음 문제로 넘어갑니다.</p>
-    <p>펜은 마우스와 터치로 사용할 수 있습니다. 글자와 손글씨를 함께 저장하려면 풀이 노트의 다운로드 버튼을 누르세요.</p>
+    <p>펜 모드에서 손가락이나 스타일러스로 줄 위에 쓰세요. 펜 전용을 켜면 손가락 입력을 무시합니다. 획 지우기는 선을 건드리면 한 획씩 지웁니다. 스크롤은 노트 바깥에서 하세요. 손글씨는 그림으로 남으며 채점할 답은 입력란에 적어 주세요. 글자와 손글씨를 함께 저장하려면 풀이 노트의 다운로드 버튼을 누르세요.</p>
     <p>학습지 인쇄에서 교사용 해설은 제외됩니다. 학생에게 전달할 때는 학생용 파일을 사용하세요.</p>
     <p>기출 풀이는 일부 유형만 지원합니다. 읽히지 않은 기호와 지수는 원본에서 확인하세요. 이 화면은 감독 시험용이 아닙니다.</p>
   </dialog>
