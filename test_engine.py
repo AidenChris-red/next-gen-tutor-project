@@ -412,3 +412,100 @@ class LocalAudit(unittest.TestCase):
     def test_bounded_range(self):
         with self.assertRaises(ValueError):
             scan.audit("material.pdf", "1-51", "eng")
+
+
+class ReadingOrder(unittest.TestCase):
+    @staticmethod
+    def word(text, x, y, width=180, height=20, confidence=95):
+        return {
+            "text": text,
+            "box": [x, y, width, height],
+            "line": (1, 1, y),
+            "confidence": confidence,
+        }
+
+    def test_cross_column_lines_and_headers(self):
+        from ngt.layout import analyze
+
+        tokens = [self.word("Header", 150, 20, 700)]
+        for y in range(100, 800, 100):
+            for x in (60, 550):
+                tokens.append(self.word("body", x, y + 30, 300))
+                tokens.append(
+                    self.word("02" if x > 500 else "01", x, y, 40, 34)
+                    if y == 100
+                    else self.word("body", x, y, 300)
+                )
+        out = analyze(tokens, 1000, 1000)
+        self.assertEqual(out["shared_or_ambiguous_lines"], 1)
+        self.assertEqual([r["label"] for r in out["regions"]], ["01", "02"])
+        for c, region in enumerate(out["regions"]):
+            self.assertTrue(
+                all(out["lines"][i]["column"] == c for i in region["lines"])
+            )
+            self.assertEqual(region["status"], "review")
+        self.assertEqual(
+            sorted(n for r in out["lines"] for n in r["words"]),
+            list(range(len(tokens))),
+        )
+
+    def test_single_column_number_in_body(self):
+        from ngt.layout import analyze
+
+        tokens = [self.word("3", 100, 100, 20), self.word("kg", 150, 100, 40)]
+        tokens.extend(self.word("sentence", 100, y, 800) for y in range(140, 820, 40))
+        out = analyze(tokens, 1000, 1000)
+        self.assertIsNone(out["gutter"])
+        self.assertFalse(out["regions"])
+
+    def test_footer_and_weak_word(self):
+        from ngt.layout import analyze
+
+        out = analyze(
+            [
+                self.word("Q12", 60, 110, 60),
+                self.word("prompt", 60, 150, 350, confidence=40),
+                self.word("13.", 60, 970, 250),
+            ],
+            1000,
+            1000,
+        )
+        self.assertEqual(len(out["regions"]), 1)
+        self.assertEqual(out["regions"][0]["low_confidence"], 1)
+        self.assertEqual(out["regions"][0]["lines"], [0, 1])
+
+    def test_empty(self):
+        from ngt.layout import analyze
+
+        self.assertEqual(analyze([], 100, 100)["regions"], [])
+
+    @patch("ngt.scan.inspect_pdf")
+    def test_counts_only(self, read):
+        read.side_effect = [(20, 5, True, 2, 1), (10, 0, False, 1, 0)]
+        totals = scan.audit("private.pdf", "2,5", "eng", columns=True)
+        self.assertEqual(totals["review_candidates"], 3)
+        self.assertEqual(totals["two_column_pages"], 1)
+        self.assertEqual(totals["low_confidence_candidates"], 1)
+        self.assertNotIn("words", totals)
+        self.assertNotIn("private", str(totals))
+        self.assertTrue(
+            all(c.args[-1] is None and c.kwargs["columns"] for c in read.call_args_list)
+        )
+
+    @unittest.skipUnless(shutil.which("tesseract"), "optional OCR")
+    def test_review_is_not_a_verified_source(self):
+        from checks.columns import fixture
+
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            fixture(folder / "two.png")
+            out = folder / "out"
+            scan.inspect_pdf(folder / "two.png", 1, "eng", out, columns=True)
+            with self.assertRaises(ValueError):
+                material.read(out / "draft.txt")
+            data = json.loads((out / "layout.json").read_text(encoding="utf8"))
+            self.assertEqual(data["reading"]["status"], "unverified")
+            self.assertEqual(
+                sorted(i for r in data["reading"]["lines"] for i in r["words"]),
+                list(range(len(data["words"]))),
+            )

@@ -29,6 +29,12 @@ def main():
     scan.add_argument("file")
     scan.add_argument("--page", type=int, required=True)
     scan.add_argument("--ocr", choices=["eng", "kor", "kor+eng"], default="eng")
+    for reader in (audit, scan):
+        reader.add_argument(
+            "--columns",
+            action="store_true",
+            help="Analyze column order and tentative exercise starts",
+        )
     scan.add_argument("--out", type=Path, required=True)
     for cmd in (
         "deck",
@@ -145,12 +151,12 @@ def run(a):
 
         from .scan import audit
 
-        print(json.dumps(audit(a.file, a.pages, a.ocr)))
+        print(json.dumps(audit(a.file, a.pages, a.ocr, columns=a.columns)))
         return
     if a.command == "scan":
         from .scan import inspect_pdf
 
-        return inspect_pdf(a.file, a.page, a.ocr, a.out)
+        return inspect_pdf(a.file, a.page, a.ocr, a.out, columns=a.columns)
     if a.command == "web":
         from .web import serve
 

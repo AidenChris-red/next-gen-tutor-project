@@ -108,3 +108,7 @@ python -m checks.variants
 - Install Poppler and Tesseract with the requested language data for optional OCR. Compare original.png and review.png. Orange boxes mark low-confidence words and green strokes mark long horizontal or vertical segments. Correct draft.txt and remove its warning only after checking. Graph values, handwriting and table semantics need human review.
 - In the source viewer enter real linear or quadratic equations with integer coefficients, one per line, for first-error feedback. After generation use 강사 편집 to edit learner and teacher copies. Review answers manually. Use [[x² + 1]] in a DOCX body for an editable Word equation.
 - On Windows create the environment with `py -3.12 -m venv .venv`, run `.venv\Scripts\python.exe -m pip install -r requirements.lock` then start run-windows.cmd. Install native WeasyPrint dependencies for PDF export. Windows wheel availability was checked. Native execution is pending.
+
+### Two-column OCR review
+
+Add `--columns` to audit-scan for aggregate counts only or to scan for a saved review of material you are allowed to retain. The default remains single-block OCR. [Example](docs/columns.png) showing a blue gutter and purple candidate anchors. Orange boxes indicate low-confidence words. Check shared conditions and table boundaries manually. Run `python -m checks.columns` to reproduce the original layout controls.

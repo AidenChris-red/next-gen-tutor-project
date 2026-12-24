@@ -1,6 +1,5 @@
 """Offline single-page OCR with a visual contact sheet for manual checking."""
 
-import csv
 import io
 import itertools
 import json
@@ -12,6 +11,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from . import layout
 from .material import LIMIT
 
 
@@ -90,7 +90,7 @@ def grid(lines):
     }
 
 
-def inspect_pdf(path, page, language, out):
+def inspect_pdf(path, page, language, out, *, columns=False):
     started = time.monotonic()
     path = Path(path)
     ext = path.suffix.lower()
@@ -139,7 +139,16 @@ def inspect_pdf(path, page, language, out):
                 timeout=12,
             ).stdout
         tsv = subprocess.run(
-            ["tesseract", "stdin", "stdout", "-l", language, "--psm", "6", "tsv"],
+            [
+                "tesseract",
+                "stdin",
+                "stdout",
+                "-l",
+                language,
+                "--psm",
+                "3" if columns else "6",
+                "tsv",
+            ],
             input=png,
             capture_output=True,
             check=True,
@@ -155,41 +164,61 @@ def inspect_pdf(path, page, language, out):
         raise ValueError(
             "Check PDF permissions, page, Poppler and Tesseract language packs"
         ) from exc
+    tokens = layout.words(tsv.stdout)
+    if columns:
+        tokens = [t for t in tokens if t["text"].strip()]
+    uncertain = sum(t["confidence"] < 80 for t in tokens)
+    if out is None and not columns:
+        return len(tokens), uncertain
+    with Image.open(io.BytesIO(png)) as raster:
+        reading = layout.analyze(tokens, *raster.size) if columns else None
     if out is None:
-        reader = csv.DictReader(
-            io.StringIO(tsv.stdout.decode()), delimiter="\t", quoting=csv.QUOTE_NONE
+        return (
+            len(tokens),
+            uncertain,
+            reading["gutter"] is not None,
+            len(reading["regions"]),
+            sum(r["low_confidence"] > 0 for r in reading["regions"]),
         )
-        confidences = [
-            float(row["conf"]) for row in reader if row["level"] == "5" and row["text"]
-        ]
-        return len(confidences), sum(v < 80 for v in confidences)
     image = Image.open(io.BytesIO(png)).convert("RGB")
     lines = guides(image)
     draw = ImageDraw.Draw(image)
     for pair in lines:
         draw.line(pair, fill="#007770", width=2)
     rows = {}
-    uncertain = 0
-    tokens = []
-    for word in csv.DictReader(
-        io.StringIO(tsv.stdout.decode()), delimiter="\t", quoting=csv.QUOTE_NONE
-    ):
-        if word["level"] != "5" or not word["text"]:
-            continue
-        key = tuple(word[k] for k in ("block_num", "par_num", "line_num"))
-        left, top, w, h = (int(word[k]) for k in ("left", "top", "width", "height"))
-        tokens.append(
-            {
-                "line": key,
-                "box": [left, top, w, h],
-                "confidence": float(word["conf"]),
-                "text": word["text"],
-            }
-        )
-        if float(word["conf"]) < 80:
-            uncertain += 1
+    for word in tokens:
+        left, top, w, h = word["box"]
+        if word["confidence"] < 80:
             draw.rectangle((left, top, left + w, top + h), outline="#c34a27", width=2)
-        rows.setdefault(key, []).append(word["text"])
+        rows.setdefault(word["line"], []).append(word["text"])
+    if reading:
+        rows = {
+            i: [tokens[n]["text"] for n in row["words"]]
+            for i, row in enumerate(reading["lines"])
+        }
+        if reading["gutter"]:
+            x = reading["gutter"]
+            draw.line((x, 0, x, image.height - 1), fill="#25659a", width=2)
+        for candidate in reading["regions"]:
+            left, top, w, h = candidate["anchor"]
+            draw.rectangle(
+                (left - 3, top - 3, left + w + 3, top + h + 3),
+                outline="#7442a2",
+                width=3,
+            )
+            # The bracket spans a proposed region, never a certified crop.
+            start, y, _, region_height = candidate["box"]
+            margin = max(start + 3, left - 10)
+            draw.line(
+                [
+                    (margin + 5, y),
+                    (margin, y),
+                    (margin, y + region_height),
+                    (margin + 5, y + region_height),
+                ],
+                fill="#7442a2",
+                width=2,
+            )
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
     (out / "original.png").write_bytes(png)
@@ -203,10 +232,30 @@ def inspect_pdf(path, page, language, out):
         "geometry": grid(lines),
         "elapsed_ms": round((time.monotonic() - started) * 1000),
     }
+    if reading:
+        metadata["reading"] = reading
     (out / "layout.json").write_text(
         json.dumps(metadata, ensure_ascii=False), encoding="utf-8"
     )
-    text = "\n".join(" ".join(row) for row in rows.values())
+    if reading:
+        starts = {r["lines"][0] for r in reading["regions"]}
+        text = "\n".join(
+            (
+                "\n"
+                if i in starts
+                or (
+                    i
+                    and reading["lines"][i]["column"]
+                    != reading["lines"][i - 1]["column"]
+                )
+                else ""
+            )
+            + " ".join(row)
+            for i, row in rows.items()
+        )
+        print(f"{len(starts)} possible exercise starts · verify labels and boundaries")
+    else:
+        text = "\n".join(" ".join(row) for row in rows.values())
     (out / "draft.txt").write_text(
         f"# OCR · page {page} · UNVERIFIED · review before use\n" + text,
         encoding="utf-8",
@@ -216,7 +265,7 @@ def inspect_pdf(path, page, language, out):
     )
 
 
-def audit(path, pages, language):
+def audit(path, pages, language, *, columns=False):
     """Emit aggregates only. Ctrl+C cancels between or during pages."""
     from .material import scope
 
@@ -224,15 +273,32 @@ def audit(path, pages, language):
     selected = scope(["page"] * 300, pages)
     if pages == "all" or len(selected) > 50:
         raise ValueError("Select 1–50 pages")
-    tokens = low = empty = flagged = 0
+    tokens = low = empty = flagged = split = candidates = uncertain = 0
     for i, page in enumerate(selected, 1):
-        n, k = inspect_pdf(path, page, language, None)
+        if columns:
+            n, k, two, found, weak = inspect_pdf(
+                path, page, language, None, columns=True
+            )
+            split += two
+            candidates += found
+            uncertain += weak
+        else:
+            n, k = inspect_pdf(path, page, language, None)
         tokens += n
         low += k
         empty += int(n == 0)
         flagged += int(k > 0)
         print(f"{i}/{len(selected)}", file=sys.stderr)
     return {
+        **(
+            {
+                "two_column_pages": split,
+                "review_candidates": candidates,
+                "low_confidence_candidates": uncertain,
+            }
+            if columns
+            else {}
+        ),
         "pages": len(selected),
         "tokens": tokens,
         "low_confidence": low,

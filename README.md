@@ -174,3 +174,14 @@ py -3.12 -m venv .venv
 ~~~
 
 Windows x64용 패키지 다운로드를 확인했습니다. Windows 실기기 실행은 아직 검증하지 않았습니다.
+
+### 두 단으로 편집된 스캔 문서
+
+`audit-scan`과 `scan`에 `--columns`를 붙이면 Tesseract의 자동 레이아웃 분석과 문항 시작점 탐색을 사용합니다. 단일 블록 판독은 기본값으로 유지합니다. 두 방식의 결과를 비교하세요.
+
+~~~bash
+python -m ngt audit-scan examples/scan.pdf --pages 1 --ocr eng --columns
+python -m checks.columns
+~~~
+
+사용자 자료 통계에는 파일을 만들지 않는 첫 번째 명령만 사용하세요. 저장이 허용된 자체 자료에서 `scan`을 쓰면 [검토 예시](docs/columns.png)처럼 단 구분선은 파란색, 문항 후보는 보라색, 저신뢰 단어는 주황색으로 표시됩니다. layout.json의 reading은 원본 단어 인덱스, 읽는 순서와 후보 범위를 기록합니다. 공통 조건과 표가 다른 단에 있을 수 있으므로 각 범위는 사람이 확인해야 합니다.
