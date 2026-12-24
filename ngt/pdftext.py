@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import itertools
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -21,6 +23,13 @@ GLYPHS.update(
         0xE047: "=",
         0xE048: "+",
         0xE052: ",",
+        0xE0E6: "b",
+        0xE0F8: "t",
+        0xE0FA: "v",
+        0xE0F4: "p",
+        0xE0F5: "q",
+        0xE055: "<",
+        0xE05C: "√",
         0xE005: "F",
         0xE0EA: "f",
         0xE0FC: "x",
@@ -34,8 +43,95 @@ GLYPHS.update(
 )
 
 
+def restore_layout(page):
+    """Join detached superscripts and simple fractions only with unique geometry."""
+    lines = page.findall(".//{*}line")
+    isolated = []
+    for line in lines:
+        words = line.findall("{*}word")
+        if len(words) == 1 and words[0].get("xMax"):
+            word = words[0]
+            val = (word.text or "").translate(GLYPHS)
+            if re.fullmatch(r"\d{1,5}|[pq]", val):
+                isolated.append((word, val))
+    if len(isolated) > 350:
+        return {}
+    used = set()
+    replacements = {}
+    for line in lines:
+        for w in line.findall("{*}word"):
+            if not w.get("xMax"):
+                continue
+            token = (w.text or "").translate(GLYPHS)
+            right, top, bottom = (float(w.get(k)) for k in ("xMax", "yMin", "yMax"))
+            if token.endswith(("x", "a", "t")):
+                candidates = [
+                    (u, v)
+                    for u, v in isolated
+                    if v.isdigit()
+                    and 0 <= float(u.get("xMin")) - right < 2
+                    and 3 < bottom - float(u.get("yMax")) < 8
+                    and float(u.get("yMax")) - float(u.get("yMin"))
+                    < 0.85 * (bottom - top)
+                ]
+                if len(candidates) == 1 and candidates[0][0] not in used:
+                    u, v = candidates[0]
+                    replacements[w] = token + "^" + v
+                    used.add(u)
+            elif token == "\ue06d":
+                left = float(w.get("xMin"))
+                parts = [
+                    (u, v, float(u.get("yMin")) - top)
+                    for u, v in isolated
+                    if left <= float(u.get("xMin"))
+                    and float(u.get("xMax")) <= right
+                    and abs(
+                        (float(u.get("xMin")) + float(u.get("xMax")) - left - right) / 2
+                    )
+                    < 2
+                    and -14 < float(u.get("yMin")) - top < 7
+                ]
+                if len(parts) == 2 and not any(u in used for u, _, _ in parts):
+                    (n, num, dy), (d, den, dy2) = sorted(
+                        parts, key=lambda part: part[2]
+                    )
+                    if dy < -7 and dy2 > 1 and den != "0":
+                        replacements[w] = num + "/" + den
+                        used.update([n, d])
+    # Tall brackets can be extracted as a separate line above the baseline.
+    brackets = [
+        w
+        for line in lines
+        for w in line.findall("{*}word")
+        if (w.text or "").translate(GLYPHS) in ("(", ")")
+        and w.get("xMax")
+        and float(w.get("yMax")) - float(w.get("yMin")) > 18
+    ]
+    if len(brackets) <= 100:
+        for line in lines:
+            words = line.findall("{*}word")
+            if not any("/" in replacements.get(w, "") for w in words):
+                continue
+            for bracket in brackets:
+                if bracket in used or bracket in words:
+                    continue
+                bx = float(bracket.get("xMin"))
+                by = (float(bracket.get("yMin")) + float(bracket.get("yMax"))) / 2
+                for left, right in itertools.pairwise(words):
+                    if float(left.get("xMin")) < bx < float(
+                        right.get("xMin")
+                    ) and float(left.get("yMin")) < by < float(left.get("yMax")):
+                        replacements[left] = replacements.get(
+                            left, (left.text or "").translate(GLYPHS)
+                        ) + bracket.text.translate(GLYPHS)
+                        used.add(bracket)
+                        break
+    return {**replacements, **dict.fromkeys(used, "")}
+
+
 def korean_page(page: ET.Element) -> str:
     """Restore two-column reading order and raised integer powers of x."""
+    restored = restore_layout(page)
     columns = [[], []]
     mid = float(page.attrib["width"]) / 2
     for line in page.findall(".//{*}line"):
@@ -43,8 +139,14 @@ def korean_page(page: ET.Element) -> str:
         baseline = 0.0
         last = None
         for word in line.findall("{*}word"):
-            value = (word.text or "").translate(GLYPHS)
-            if last is not None and tokens[-1].endswith("x") and value.isdigit():
+            value = restored.get(word, (word.text or "").translate(GLYPHS))
+            if not value:
+                continue
+            if (
+                last is not None
+                and tokens[-1].endswith(("x", "a", "t"))
+                and value.isdigit()
+            ):
                 height = float(word.get("yMax")) - float(word.get("yMin"))
                 old_height = float(last.get("yMax")) - float(last.get("yMin"))
                 if (
@@ -67,6 +169,8 @@ def korean_page(page: ET.Element) -> str:
                 continue
             tokens.append(value)
             last = word
+        if not tokens:
+            continue
         col = int(float(line.attrib["xMin"]) >= mid)
         columns[col].append((float(line.attrib["yMin"]), " ".join(tokens)))
     text = "\n".join(value for col in columns for _, value in sorted(col))
@@ -81,7 +185,7 @@ def check_permissions(data: bytes) -> None:
         capture_output=True,
         check=True,
         timeout=3,
-        env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"},
+        env={**os.environ, "LC_ALL": "C"},
     )
     if b"copy:no" in info.stdout:
         raise ValueError("copy restricted")

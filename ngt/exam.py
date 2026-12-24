@@ -8,7 +8,7 @@ from math import erfc, sqrt
 
 import sympy as sp
 
-from . import sequence
+from . import advanced, applied, sequence
 
 X = sp.Symbol("x", real=True)
 INT = r"(-?\d{1,5})"
@@ -205,7 +205,7 @@ def calculus(question: str, lang: str) -> Solution | None:
             + ", ".join(f"x={u} → {w}" for u, w in choices),
             f"b > 0  →  b = {v}  →  k = {m} × ({target}) + ({v})",
         )
-    return None
+    return applied.solve(q, t, checked) or advanced.solve(q, t, checked)
 
 
 def english(page: str, lang: str):
