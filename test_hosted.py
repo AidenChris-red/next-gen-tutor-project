@@ -1,14 +1,11 @@
 """Exercise the actual private handler against loopback, without account access."""
 
-import base64
 import http.client
 import os
 import threading
 import unittest
 from http.server import HTTPServer
 from unittest.mock import patch
-
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from api.index import PREVIEW_HOST, handler
 from ngt.web import calculate
@@ -24,33 +21,25 @@ class PrivateDesk(unittest.TestCase):
         worker.start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        key = Ed25519PrivateKey.generate()
-        self.secret = base64.urlsafe_b64encode(key.sign(PREVIEW_HOST.encode())).decode()
-        mock = patch("api.index.PUBLIC_KEY", key.public_key().public_bytes_raw())
-        mock.start()
-        self.addCleanup(mock.stop)
 
     def request(
         self,
         path,
-        password="",
         body=None,
         origin="https://" + PREVIEW_HOST,
         configured=True,
+        host=PREVIEW_HOST,
+        branch="dev/tutor-3.1",
     ):
         headers = {
-            "Host": PREVIEW_HOST,
+            "Host": host,
             "Origin": origin,
             "Content-Type": "application/json",
         }
-        if password:
-            headers["Authorization"] = (
-                "Basic " + base64.b64encode(("owner:" + password).encode()).decode()
-            )
         with patch.dict(
             os.environ,
             VERCEL_ENV="preview" if configured else "production",
-            VERCEL_GIT_COMMIT_REF="dev/tutor-3.1",
+            VERCEL_GIT_COMMIT_REF=branch,
         ):
             conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
             try:
@@ -60,26 +49,22 @@ class PrivateDesk(unittest.TestCase):
             finally:
                 conn.close()
 
-    def test_no_implicit_public_access(self):
-        self.assertEqual(self.request("/", self.secret, configured=False)[0], 503)
+    def test_preview_scope_without_second_password(self):
         for path in ["/", "/sample", "/app.js", "/api/index?route=math-key"]:
-            self.assertEqual(self.request(path)[0], 401)
-        self.assertEqual(self.request("/", self.secret + "x")[0], 401)
-        self.assertEqual(self.request("/calculate", body="{}")[0], 401)
+            self.assertEqual(self.request(path, configured=False)[0], 503)
+            self.assertEqual(self.request(path, host="other.invalid")[0], 503)
+            self.assertEqual(self.request(path, branch="main")[0], 503)
+            self.assertEqual(self.request(path)[0], 200)
 
     def test_routes(self):
-        self.assertIn(
-            b'data-hosted="vercel"', self.request("/api/index?route=", self.secret)[1]
-        )
-        self.assertEqual(
-            self.request("/api/index?route=steps-photo", self.secret, "{}")[0], 404
-        )
+        self.assertIn(b'data-hosted="vercel"', self.request("/api/index?route=")[1])
+        self.assertEqual(self.request("/api/index?route=steps-photo", "{}")[0], 404)
         body = '{"problem":"2x=8","lang":"ko","steps":"x=-4"}'
         self.assertEqual(
-            self.request("/calculate", self.secret, body, "https://other.invalid")[0],
+            self.request("/calculate", body, "https://other.invalid")[0],
             403,
         )
-        status, data = self.request("/api/index?route=calculate", self.secret, body)
+        status, data = self.request("/api/index?route=calculate", body)
         self.assertEqual(status, 200)
         self.assertIn("부호", data.decode())
 
