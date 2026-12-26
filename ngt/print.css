@@ -19,3 +19,7 @@ table,img { width:100% }
 td { border-bottom:1px solid #b2c8be; padding:5px }
 img.formula { display:inline-block; max-width:100%; height:auto; vertical-align:middle; margin:4pt 2pt }
 section.student:after {height:31pt}
+p.stage { break-after:avoid; color:#244a40; font-size:10pt; white-space:pre-wrap }
+p.mistake { color:#9c3922; padding-left:5mm }
+p.mark { font: bold 11pt/1.6 'Noto Sans CJK KR',sans-serif; color:#145142 }
+p.evidence { font:10pt/1.6 'Noto Sans CJK KR',sans-serif; color:#465e58; padding-left:5mm }

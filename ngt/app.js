@@ -1,3 +1,4 @@
+import {appendNotation} from "./notation.js";
 import {installReader, resetReader} from "./reference.js";
 import {icon} from "./icons.js";
 import {clearNotes, showNote} from "./pad.js";
@@ -268,23 +269,8 @@ function showDocuments(docs,format,english) {
       }
       const row=node("p","",numbered ? "item" : "");
       const pieces=item.typeset?.[index] || [{raw:line}];
-      for (const part of pieces) {
-        if (part.src) {
-          const literal=node("span",part.raw,"math-source");
-          literal.setAttribute("aria-hidden","true");
-          row.append(literal);
-          const wrapper=node("span","","equation");
-          const image=node("img");
-          image.alt=part.raw;
-          image.title=part.raw;
-          image.style.width=(part.width*0.51)+"em";
-          image.src=part.src;
-          image.onerror=()=>wrapper.replaceChildren(node("span",part.raw+" · 수식 확인","error"));
-          wrapper.append(image);
-          row.append(wrapper);
-        } else row.append(part.raw);
-        if (part.error) row.append(node("small"," · "+part.error+(part.src?" "+part.raw:""),"error"));
-      }
+      appendNotation(row,pieces);
+      if (/^(답|Result) · /.test(line)) row.classList.add("answer-line");
       group.append(row);
       if(numbered && role==="student") {
         const target=group;

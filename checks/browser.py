@@ -75,6 +75,11 @@ def practice(page, width):
     page.fill("#revision", "x²=9 | /2\nx=±3")
     page.click('#calculate button[value="no"]')
     expect(page.locator("#calculation")).to_contain_text("변화 +1")
+    expect(page.locator("#calculation .stage img")).to_have_count(4)
+    expect(page.locator("#calculation .error")).to_have_count(0)
+    assert page.locator("#calculation img").evaluate_all(
+        "items => items.every(img => img.complete && img.naturalWidth > 0)"
+    )
     form = page.locator("#calculate").bounding_box()
     result = page.locator("#calculation").bounding_box()
     assert result["width"] > 240

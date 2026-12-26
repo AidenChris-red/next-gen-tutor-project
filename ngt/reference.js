@@ -1,3 +1,4 @@
+import {appendNotation} from "./notation.js";
 const el = id => document.getElementById(id);
 const reader = el("reader");
 const pages = el("ref-pages");
@@ -143,7 +144,19 @@ export function installReader(getSource, post) {
         lang:el("lang").value, level:el("level").value,
         points:el("points").value, partial:el("partial").value, hint:event.submitter?.value || "yes"
       });
-      if (current === calcVersion) output.textContent = data.steps;
+      if (current !== calcVersion) return;
+      output.replaceChildren();
+      if (!data.lines) output.textContent=data.steps;
+      for(const parts of data.lines || []) {
+        const row=document.createElement("span");
+        const label=parts[0]?.raw || "";
+        row.className="review-line";
+        if (/^(단계 |Step )/.test(label)) row.classList.add("stage");
+        if (/^(재풀이|Retry|참고 점수|Provisional score|변화|Change)/.test(label)) row.classList.add("mark");
+        if (/^(처음 달라진|First inequivalent)/.test(label)) row.classList.add("mistake");
+        appendNotation(row,parts);
+        output.append(row);
+      }
     } catch (error) {
       if (current === calcVersion) output.textContent = error.message;
     }

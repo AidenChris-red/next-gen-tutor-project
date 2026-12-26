@@ -256,12 +256,12 @@ body.focus main { display:block }
 .preview #scratch { font-family:system-ui,sans-serif; line-height:1.55; margin-block:22px }
 .equation { display:inline-block; vertical-align:middle; max-width:100%; overflow-x:auto; overflow-y:hidden; padding:5px 3px; scrollbar-width:thin }
 .equation img { display:block; height:auto; max-width:none }
-.math-source:first-child + .equation:last-child { display:block; padding-left:1.2em; margin:6px auto 14px }
+.equation.display-math { display:block; padding-left:1.2em; margin:6px auto 14px }
 .error { color:#973c24 }
 @media(max-width:600px) {
   .preview { font-size:15px }
   .preview .exercise .item { font-size:16px }
-  .math-source:first-child + .equation:last-child { padding-left:3px }
+  .equation.display-math { padding-left:3px }
   .write-here { font-size:12px; padding-left:8px }
   #paper { background-image:url(/grain.svg) }
 }
@@ -297,4 +297,19 @@ body.focus main { display:block }
   #paper:not(.workbook) > #scratch #pad { min-height:clamp(160px,calc(141.42cqw - 655px),545px) }
   #paper:not(.workbook) > #scratch #memo { height:100% }
   #paper > footer { margin-top:auto; padding-top:28px }
+}
+
+/* Solution copy uses the same measure and notation as the paper. */
+:is(.teacher,.solutions) .preview { font: 17px/1.9 var(--serif); color:#1c302b }
+:is(.teacher,.solutions) .exercise p { margin-block: .45em }
+:is(.teacher,.solutions) .preview .answer-line { color:var(--green); font-weight:700 }
+:is(.teacher,.solutions) .equation { font-size:1.04em }
+#calculation .review-line { display:block; margin-block:.38em; color:var(--ink); font: 16px/1.75 var(--serif) }
+#calculation .stage { color:var(--green); font: 14px/1.65 system-ui; white-space:normal }
+#calculation .stage .equation { font-size:18px; margin-inline:.6em }
+#calculation .mark { font:600 15px/1.8 system-ui; color:var(--green) }
+#calculation .mistake { color:#923621; padding-left:12px; border-left:2px solid var(--brick) }
+@media(max-width:600px) {
+  :is(.teacher,.solutions) .preview { font-size:16px }
+  #calculation .stage .equation { margin-inline:.25em; max-width:calc(100% - 1em) }
 }

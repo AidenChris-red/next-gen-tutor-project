@@ -17,6 +17,8 @@ ASSETS = {
     "/icons.js": ("icons.js", "text/javascript"),
     "/motion.svg": ("motion.svg", "image/svg+xml"),
     "/grain.svg": ("grain.svg", "image/svg+xml"),
+    "/notation.js": ("notation.js", "text/javascript"),
+    "/math.js": ("vendor/math.js", "text/javascript"),
     "/app.js": ("app.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
     "/reference.js": ("reference.js", "text/javascript"),
@@ -185,16 +187,20 @@ def revise(req):
 
 
 def documents(docs, fmt, edited=False):
-    from .typesetting import Sheet
+    from .typesetting import Sheet, reading_rows
 
     result = {}
     for role, lines in docs.items():
-        sheet = Sheet(lines[1:], fmt)
+        sheet = Sheet(lines[1:], fmt) if fmt != "md" else None
         result[role] = {
             "preview": "\n".join(lines),
             "typeset": [
                 [{"raw": lines[0]}],
-                *[list(sheet.preview(line)) for line in lines[1:]],
+                *(
+                    [list(sheet.preview(line)) for line in lines[1:]]
+                    if sheet
+                    else reading_rows(lines[1:])
+                ),
             ],
             "bytes": base64.b64encode(
                 render(lines, fmt, role=role, edited=edited, sheet=sheet)
@@ -284,9 +290,14 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("JSON")
             if self.profile == "vercel" and "format" in data and data["format"] != "md":
                 raise InputError("Use local export for PDF or Word")
-            response = json.dumps(
-                handlers[self.path](data), ensure_ascii=False
-            ).encode()
+            payload = handlers[self.path](data)
+            if self.path == "/calculate":
+                from .typesetting import coaching_lines, reading_rows
+
+                payload["lines"] = reading_rows(
+                    coaching_lines(payload["steps"], data["lang"])
+                )
+            response = json.dumps(payload, ensure_ascii=False).encode()
             if self.profile == "vercel" and len(response) > 4000000:
                 raise InputError("쪽 범위를 줄여 주세요.")
             self.reply(200, response)

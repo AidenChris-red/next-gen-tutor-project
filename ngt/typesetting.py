@@ -165,6 +165,19 @@ def fragments(line):
             yield line[pos:], "" if "[[" in line[pos:] else None
         return
     # Preserve the printable source. These are the solver's own output forms.
+    answer = re.fullmatch(
+        r"(답 · |Result · )(-?[0-9]+(?:/[0-9]+)?)(?: (N|V|J|W|m|s|A|kg|Ω|m/s²|m/s))?",
+        line,
+    )
+    if answer:
+        yield answer[1], None
+        unit = answer[3] or ""
+        label = r"\Omega" if unit == "Ω" else r"\mathrm{" + normalize(unit) + "}"
+        yield (
+            line[len(answer[1]) :],
+            normalize(answer[2]) + (r"\," + label if unit else ""),
+        )
+        return
     if line == "x = (−b ± √D) / (2a)":
         yield line, r"x=\frac{-b\pm\sqrt{D}}{2a}"
         return
@@ -362,3 +375,104 @@ class Sheet:
                 if self.fmt == "docx" and tex not in self.word:
                     result["error"] = "Word · " + ERROR
                 yield result
+
+
+def coaching_lines(text, lang="ko"):
+    """Typeset the equation separately from feedback without interpreting prose."""
+    ko = lang == "ko"
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        m = re.fullmatch(
+            r"([0-9]+) · (.+?)  ((?:해집합|처음|직전|후속|원래|Equivalent|First|Locally|Later|Original|Same roots).*)",
+            line,
+        )
+        if not m:
+            yield line
+            continue
+        expr, _, reason = m[2].partition("|")
+        eq = expr.strip()
+        if (
+            not re.fullmatch(r"[0-9x=+()*^²./ ±−-]{1,120}", eq)
+            or eq.count("=") != 1
+            or "**" in eq
+            or re.search(r"\d\s+\d", eq)
+        ):
+            yield line
+            continue
+        tex = normalize(eq).replace("*", r"\cdot ")
+        tex = re.sub(r"(?<![.\dx)/])(\d+)/(\d+)(?![.\dx(/])", r"\\frac{\1}{\2}", tex)
+        if not allowed(tex):
+            yield line
+            continue
+        action = reason.strip()
+        op = re.fullmatch(r"([+*/-])(-?[0-9]+)", action)
+        if op:
+            verb = {
+                "+": ("더하기", "add"),
+                "-": ("빼기", "subtract"),
+                "*": ("곱하기", "multiply by"),
+                "/": ("나누기", "divide by"),
+            }[op[1]]
+            action = (
+                (
+                    f"양변에 {op[2]} 더하기"
+                    if op[1] == "+"
+                    else f"양변에서 {op[2]} 빼기"
+                    if op[1] == "-"
+                    else f"양변을 {op[2]}로 {verb[0]}"
+                )
+                if ko
+                else f"{verb[1]} {op[2]} on both sides"
+            )
+        stage = ("단계 " if ko else "Step ") + m[1]
+        yield f"{stage}    [[{tex}]]" + ("    " + action if action else "")
+        note = m[3]
+        ratio = re.search(r"L₂−R₂ = \((-?\d+(?:/\d+)?)\)\(L₁−R₁\)$", note)
+        if ratio:
+            note = (
+                note[: ratio.start()]
+                + r"[[L_2-R_2=("
+                + normalize(ratio[1])
+                + r")(L_1-R_1)]]"
+            )
+        change = re.search(r" (\{[-\d, /]+\}) → (\{[-\d, /]+\})$", note)
+        if change:
+
+            def roots(raw):
+                return (
+                    r"\{"
+                    + ", ".join(
+                        normalize(value.strip()) for value in raw[1:-1].split(",")
+                    )
+                    + r"\}"
+                )
+
+            note = (
+                note[: change.start()]
+                + "  [["
+                + roots(change[1])
+                + r"\rightarrow"
+                + roots(change[2])
+                + "]]"
+            )
+        yield note
+
+
+def reading_rows(lines):
+    """Send only approved MathJax input. Never inject untrusted HTML into a page."""
+    rows = []
+    budget = 96
+    for line in lines:
+        row = []
+        for raw, tex in fragments(line):
+            part = {"raw": raw}
+            if tex is not None:
+                if budget and allowed(tex):
+                    budget -= 1
+                    part["tex"] = tex
+                else:
+                    part["error"] = ERROR
+            row.append(part)
+        rows.append(row)
+    return rows

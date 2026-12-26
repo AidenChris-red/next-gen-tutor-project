@@ -81,3 +81,14 @@ class PrivateDesk(unittest.TestCase):
         self.assertIn("2/5", notes)
         request["retry"] = "4x=16 | +7\nx=4 | /4"
         self.assertIn("변화 +3", calculate(request)["steps"])
+
+    def test_readable_trace_and_fallback(self):
+        from ngt.typesetting import coaching_lines, reading_rows
+
+        line = "1 · x=1/2 | /2  해집합 일치 · 원식 대입 일치"
+        rows = reading_rows(coaching_lines(line))
+        self.assertEqual(rows[0][1]["tex"], r"x=\frac{1}{2}")
+        self.assertIn("양변을 2로 나누기", rows[0][2]["raw"])
+        uncertain = "1 · x=?  판독 또는 근거 미검증 · 교사 검토 요청"
+        self.assertEqual(list(coaching_lines(uncertain)), [uncertain])
+        self.assertIn("error", reading_rows([r"[[\input{file}]]"])[0][0])
