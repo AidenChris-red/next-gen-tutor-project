@@ -10,6 +10,7 @@ import sympy as s
 from . import (
     advanced,
     constraints,
+    curves,
     differentiation,
     discrete,
     modeling,
@@ -65,7 +66,8 @@ class Problem:
 POLY = r"[0-9x()+^\-]{1,55}"
 N = stem.NUMBER
 GRAMMAR = (
-    discrete.GRAMMAR
+    curves.GRAMMAR
+    + discrete.GRAMMAR
     + modeling.GRAMMAR
     + relations.GRAMMAR
     + [
@@ -119,7 +121,7 @@ GRAMMAR = (
         ),
         (
             "evaluate",
-            r"(?:다항)?함수f\(x\)=(?P<function>[0-9a-z()*+^-]{1,55})(?:일때,|에대하여)(?P<goal>f[′']?\(-?[0-9]{1,4}\))의값을구하시오\.",
+            r"(?:다항)?함수f\(x\)=(?P<function>[0-9a-z()*/+^√-]{1,55})(?:일때,|에대하여)(?P<goal>f[′']?\(-?(?:[0-9]{1,4}|π)(?:/[1-9][0-9]?)?\))의값을구하시오\.",
             ("x",),
             "real",
             (),
@@ -346,6 +348,8 @@ def compute(problem, lang="ko"):
 
     f = {v.role: v.value for v in problem.facts}
     op = problem.operation
+    if op in ("contact", "inverse", "log_boundary", "shift_parameter"):
+        return curves.solve(op, f, t, lang)
     if op in ("partitions", "words"):
         return discrete.solve(op, f, t)
     if op == "quantity":
@@ -383,8 +387,8 @@ def compute(problem, lang="ko"):
             f"log_{base}({ratio})",
             f"{base}^({power}) = {ratio}",
         )
-    if op == "area":
-        second = parse(f["second"])
+    if op in ("area", "axis_area"):
+        second = parse(f.get("second", "0"))
         if f.get("kind") == "직선" and s.Poly(second, x).degree() > 1:
             raise ValueError("line")
         diff = parse(f["first"]) - second
@@ -447,9 +451,13 @@ def compute(problem, lang="ko"):
             f"f(x) = {advanced.fmt(solution)}",
         )
     if op == "evaluate":
-        u = int(f["goal"].split("(")[1][:-1])
+        raw_point = f["goal"].split("(")[1][:-1]
+        num, _, den = raw_point.partition("/")
+        u = (
+            (-1 if num.startswith("-") else 1) * s.pi if "π" in num else s.Integer(num)
+        ) / int(den or 1)
         order = int(len(f["goal"].split("(")[0]) == 2)
-        if re.search("ln|sin|cos|exp", f["function"]):
+        if re.search(r"ln|sin|cos|exp|√|sqrt|/|\^[5-8]", f["function"]):
             return differentiation.evaluate(f["function"], u, order, lang)
         poly = parse(f["function"])
         value = s.diff(poly, x, order).subs(x, u)

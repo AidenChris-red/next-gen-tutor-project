@@ -17,15 +17,21 @@ class Jet:
 
 
 def evaluate(raw, point, order, lang):
-    if not re.fullmatch(r"[0-9x()+^*a-z-]{1,55}", raw) or re.search(
-        r"\d{6}|\*\*|\^(?![234](?!\d))|[+-]{2}", raw
+    if not re.fullmatch(r"[0-9x()/+^*a-z√-]{1,55}", raw) or re.search(
+        r"\d{6}|\*\*|//|\^(?![2-8](?!\d))|[+-]{2}|\d/x[x0-9]|\d/\d+[x(]", raw
     ):
         raise ValueError("syntax")
-    if len(re.findall(r"ln|sin|cos|exp", raw)) > 4:
+    if len(re.findall(r"ln|sin|cos|exp|√|sqrt", raw)) > 4:
         raise ValueError("function count")
+    raw = raw.replace("√", "sqrt")
+    raw = re.sub(
+        r"(sin|cos)(\^[2-8])?x(?![a-z0-9^])", lambda m: m[1] + "(x)" + (m[2] or ""), raw
+    )
+    if raw.count("/") > 2:
+        raise ValueError("quotient depth")
     # exp contains x. Keep the token intact while inserting multiplication.
     code = re.sub(
-        r"(?<=[0-9x)])(?=x|ln|sin|cos|E|\()", "*", raw.replace("exp", "E")
+        r"(?<=[0-9x)])(?=x|ln|sin|cos|sqrt|E|\()", "*", raw.replace("exp", "E")
     ).replace("E", "exp")
     rules = []
 
@@ -33,7 +39,7 @@ def evaluate(raw, point, order, lang):
         if isinstance(n, ast.Constant) and type(n.value) is int:
             return Jet(s.Integer(n.value), s.Integer(n.value), s.S.Zero)
         if isinstance(n, ast.Name) and n.id == "x":
-            return Jet(x, s.Integer(point), s.S.One)
+            return Jet(x, point, s.S.One)
         if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub):
             v = visit(n.operand, inside)
             return Jet(-v.expression, -v.value, -v.tangent)
@@ -48,7 +54,11 @@ def evaluate(raw, point, order, lang):
             if abs(u.value) > 10000:
                 raise ValueError("argument")
             name = n.func.id
-            if name == "ln":
+            if name == "sqrt":
+                if u.value <= 0:
+                    raise ValueError("radical boundary")
+                fn, outer = s.sqrt, 1 / (2 * s.sqrt(u.value))
+            elif name == "ln":
                 if u.value <= 0:
                     raise ValueError("log domain")
                 fn, outer = s.log, 1 / u.value
@@ -79,32 +89,46 @@ def evaluate(raw, point, order, lang):
                     a.value * b.value,
                     a.tangent * b.value + a.value * b.tangent,
                 )
+            if isinstance(n.op, ast.Div):
+                if b.value.is_zero is not False:
+                    raise ValueError("zero or unknown denominator")
+                return Jet(
+                    a.expression / b.expression,
+                    a.value / b.value,
+                    (a.tangent * b.value - a.value * b.tangent) / b.value**2,
+                )
             if (
                 isinstance(n.op, ast.Pow)
-                and isinstance(n.left, ast.Name)
-                and b.value in (2, 3, 4)
+                and isinstance(n.left, (ast.Name, ast.Call))
+                and isinstance(n.right, ast.Constant)
+                and b.value in range(2, 9)
             ):
                 return Jet(
-                    x**b.value, a.value**b.value, b.value * a.value ** (b.value - 1)
+                    a.expression**b.value,
+                    a.value**b.value,
+                    b.value * a.value ** (b.value - 1) * a.tangent,
                 )
         raise ValueError("expression")
 
+    point = s.sympify(point) if isinstance(point, int) else point
+    if not isinstance(point, s.Expr) or point.free_symbols or point.is_real is not True:
+        raise ValueError("point")
     try:
         jet = visit(ast.parse(code.replace("^", "**"), mode="eval").body)
     except SyntaxError as exc:
         raise ValueError("syntax") from exc
     formula = s.diff(jet.expression, x, order)
     result = jet.tangent if order else jet.value
-    if result != formula.subs(x, point) or result.is_finite is not True:
+    if s.simplify(result - formula.subs(x, point)) != 0 or result.is_finite is not True:
         raise ValueError("derivative check")
     intro = (
         "함숫값과 기울기를 함께 계산하고 기호 미분으로 대조합니다."
         if lang == "ko"
         else "Propagate values and slopes, then compare against symbolic differentiation."
     )
-    return str(result), (
+    return str(s.simplify(result)), (
         intro,
         *rules,
-        f"D^{order} f = {formula}",
+        f"D^{order} f = {str(formula).replace('**', '^').replace('*', '·')}",
         f"x = {point} → {result}",
     )

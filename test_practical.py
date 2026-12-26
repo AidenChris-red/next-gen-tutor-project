@@ -91,3 +91,36 @@ class Practical(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 practical.validate(malformed, "blind")
+
+    def test_chain_and_quotient(self):
+        for expression, point, expected in [
+            ("sin^2x", "π/4", "1"),
+            ("cos^2x", "π/4", "-1"),
+            ("√(x^2+3)", "1", "1/2"),
+            ("x/(x-1)", "2", "-1"),
+            ("x^6+3x", "-1", "-3"),
+        ]:
+            task = problem.structure(
+                f"함수 f(x)={expression}에 대하여 f′({point})의 값을 구하시오."
+            )
+            self.assertEqual(problem.compute(task)[0], expected)
+
+    def test_derivative_domain(self):
+        for function in ("√(x-2)", "√(x-3)", "(x-2)/(x-2)", "ln(x-2)"):
+            task = problem.structure(
+                f"함수 f(x)={function}에 대하여 f′(2)의 값을 구하시오."
+            )
+            with self.assertRaises(ValueError):
+                problem.compute(task)
+
+    def test_implicit_contact(self):
+        q = "곡선 x^2+2xy=3 위의 점 (1,1)에서의 접선의 기울기를 구하시오."
+        self.assertEqual(problem.compute(problem.structure(q))[0], "-2")
+        with self.assertRaises(ValueError):
+            problem.compute(problem.structure(q.replace("(1,1)", "(1,2)")))
+
+    def test_no_false_inverse(self):
+        q = "함수 f(x)=3x-2에 대하여 f^(-1)(10)의 값을 구하시오."
+        self.assertEqual(problem.compute(problem.structure(q))[0], "4")
+        with self.assertRaises(ValueError):
+            problem.compute(problem.structure(q.replace("3x-2", "x^2")))

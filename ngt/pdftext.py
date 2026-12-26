@@ -118,6 +118,40 @@ def attach_symbols(lines, used, replacements):
                 for w, (l, t, r, b) in boxes.items()
                 if w not in (symbol, bar) and left <= l < end and top - 3 <= t < bottom
             ]
+            if 1 < len(inside) <= 14 and bar not in used:
+                inside.sort(key=lambda w: boxes[w][0])
+                # The radical overbar must cover the entire run and no root index.
+                if (
+                    abs(boxes[inside[0]][0] - right) > 2
+                    or abs(boxes[inside[-1]][2] - end) > 2
+                ):
+                    continue
+                if any(w in used or w in replacements for w in inside):
+                    continue
+                pieces = []
+                for i, w in enumerate(inside):
+                    l, t, r, b = boxes[w]
+                    if i and not -1.3 < l - boxes[inside[i - 1]][2] < 5:
+                        break
+                    raw = token(w)
+                    if b - t < 9:
+                        if (
+                            not pieces
+                            or not pieces[-1].endswith(("x", ")"))
+                            or not raw.isdigit()
+                            or boxes[inside[i - 1]][3] - b < 3
+                        ):
+                            break
+                        raw = "^" + raw
+                    elif not 0 < t - top < 7 or not re.fullmatch(r"[0-9x()+-]+", raw):
+                        break
+                    if pieces and pieces[-1][-1].isdigit() and raw[0].isdigit():
+                        break
+                    pieces.append(raw)
+                if len(pieces) == len(inside):
+                    replacements[symbol] = "√(" + "".join(pieces) + ")"
+                    used.update([bar, *inside])
+                continue
             if len(inside) != 1 or bar in used or inside[0] in used:
                 continue
             arg = inside[0]
@@ -230,7 +264,7 @@ def restore_layout(page):
     for line in lines:
         words = line.findall("{*}word")
         if len(words) > 1 and not all(
-            (w.text or "").translate(GLYPHS) in ("(", ")")
+            (w.text or "").translate(GLYPHS) in ("(", ")", "π")
             or (w.text or "").translate(GLYPHS).isdigit()
             for w in words
         ):
@@ -239,7 +273,7 @@ def restore_layout(page):
             if not word.get("xMax"):
                 continue
             val = (word.text or "").translate(GLYPHS)
-            if re.fullmatch(r"\d{1,5}|[pqxyn]", val):
+            if re.fullmatch(r"\d{1,5}|[pqxynπ]", val):
                 isolated.append((word, val))
     if len(isolated) > 350:
         return {}
@@ -340,6 +374,34 @@ def restore_layout(page):
                     elif bottom - top >= 9 and dy < -7 and dy2 > 1 and den != "0":
                         replacements[w] = num + "/" + den
                         used.update([n, d])
+    for line in lines:
+        for base, sign, digit in zip(line, line[1:], line[2:]):
+            if not all(
+                w.get("xMax") and w not in used and w not in replacements
+                for w in (base, sign, digit)
+            ):
+                continue
+            if (
+                (base.text or "").translate(GLYPHS) not in ("f", "g", "x", "y")
+                or (sign.text or "").translate(GLYPHS) != "-"
+                or not (digit.text or "").translate(GLYPHS).isdigit()
+            ):
+                continue
+            if all(
+                3 < float(base.get("yMax")) - float(w.get("yMax")) < 8
+                and float(w.get("yMax")) - float(w.get("yMin")) < 9
+                for w in (sign, digit)
+            ) and all(
+                -1 < float(v.get("xMin")) - float(u.get("xMax")) < 3
+                for u, v in ((base, sign), (sign, digit))
+            ):
+                replacements[base] = (
+                    base.text.translate(GLYPHS)
+                    + "^(-"
+                    + digit.text.translate(GLYPHS)
+                    + ")"
+                )
+                used.update((sign, digit))
     compound_fractions(lines, used, replacements)
     # Tall brackets can be extracted as a separate line above the baseline.
     brackets = [
@@ -390,7 +452,7 @@ def visual_rows(page):
         if not len(line):
             continue
         col = rows[int(float(line.get("xMin")) >= mid)]
-        if col and abs(baseline(line) - baseline(col[-1])) < 3:
+        if col and abs(baseline(line) - baseline(col[-1])) < 3.5:
             previous = col[-1]
             words = list(previous) + list(line)
             if all(w.get("xMax") for w in words):
