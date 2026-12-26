@@ -134,22 +134,93 @@ def attach_symbols(lines, used, replacements):
             bases = [
                 w
                 for w, (l, t, r, b) in boxes.items()
-                if abs(r - right) < 2
+                if abs(r - right) < 4
                 and 2 < t - top < 7
                 and re.fullmatch("[a-z]|[A-Z]{2}", token(w))
             ]
             bars = [
                 w
                 for w, (l, t, r, b) in boxes.items()
-                if token(w) == "\ue06d" and abs(t - top) < 1 and abs(r - right) < 2
+                if re.fullmatch(r"[0-9]{0,3}\ue06d", token(w))
+                and abs(t - top) < 1
+                and abs(r - right) < 4
             ]
             if (
                 len(bases) == len(bars) == 1
-                and abs(boxes[bases[0]][0] - boxes[bars[0]][0]) < 2
+                and (
+                    abs(boxes[bases[0]][0] - boxes[bars[0]][0]) < 2
+                    or (
+                        token(bars[0])[:-1].isdigit()
+                        and boxes[bars[0]][0] < boxes[bases[0]][0] < boxes[bars[0]][2]
+                    )
+                )
                 and not used.intersection(bases + bars)
             ):
-                replacements[bases[0]] = "vec(" + token(bases[0]) + ")"
+                replacements[bases[0]] = (
+                    token(bars[0])[:-1] + "vec(" + token(bases[0]) + ")"
+                )
                 used.update([bars[0], symbol])
+
+
+def compound_fractions(lines, used, replacements):
+    """Require two centered runs with no overlapping or missing operators."""
+    words = [w for line in lines for w in line if w.get("xMax")]
+    if len(words) > 2300:
+        return
+
+    def text(w):
+        return (w.text or "").translate(GLYPHS)
+
+    boxes = {
+        w: tuple(float(w.get(k)) for k in ("xMin", "yMin", "xMax", "yMax"))
+        for w in words
+    }
+    for bar, (left, top, right, bottom) in boxes.items():
+        if (
+            text(bar) != "\ue06d"
+            or bar in used
+            or bar in replacements
+            or not 14 < right - left < 125
+            or bottom - top < 9
+        ):
+            continue
+        rows = [[], []]
+        for w, (l, t, r, b) in boxes.items():
+            if w == bar or not left < (l + r) / 2 < right or not -14 < t - top < 7:
+                continue
+            rows[int(t > top)].append(w)
+        parts = []
+        for index, row in enumerate(rows):
+            if not row or len(row) > 14:
+                break
+            row.sort(key=lambda w: boxes[w][0])
+            l = boxes[row[0]][0]
+            r = boxes[row[-1]][2]
+            if abs(l + r - left - right) > 4 or l < left - 1 or r > right + 1:
+                break
+            if any(
+                w in used
+                or w in replacements
+                or not (
+                    1 < boxes[w][1] - top < 7 if index else -14 < boxes[w][1] - top < -7
+                )
+                or not 9 < boxes[w][3] - boxes[w][1] < 14
+                for w in row
+            ):
+                break
+            if any(
+                not -1 < boxes[v][0] - boxes[u][2] < 6
+                or (text(u)[-1:].isdigit() and text(v)[:1].isdigit())
+                for u, v in itertools.pairwise(row)
+            ):
+                break
+            expr = "".join(map(text, row))
+            if not re.fullmatch(r"-?[a-z0-9]{1,6}(?:[+-][a-z0-9]{1,6}){0,4}", expr):
+                break
+            parts.append(expr)
+        if len(parts) == 2 and parts[1] != "0":
+            replacements[bar] = f"({parts[0]})/({parts[1]})"
+            used.update(rows[0] + rows[1])
 
 
 def restore_layout(page):
@@ -168,7 +239,7 @@ def restore_layout(page):
             if not word.get("xMax"):
                 continue
             val = (word.text or "").translate(GLYPHS)
-            if re.fullmatch(r"\d{1,5}|[pq]", val):
+            if re.fullmatch(r"\d{1,5}|[pqxyn]", val):
                 isolated.append((word, val))
     if len(isolated) > 350:
         return {}
@@ -183,7 +254,23 @@ def restore_layout(page):
                 continue
             token = (w.text or "").translate(GLYPHS)
             right, top, bottom = (float(w.get(k)) for k in ("xMax", "yMin", "yMax"))
-            if token.endswith(("x", "y", "a", "t", "n", "k", ")")):
+            if token.endswith(
+                (
+                    "x",
+                    "y",
+                    "a",
+                    "t",
+                    "n",
+                    "k",
+                    ")",
+                    "sin",
+                    "cos",
+                    "sec",
+                    "csc",
+                    "tan",
+                    "cot",
+                )
+            ):
                 candidates = [
                     (u, v)
                     for u, v in isolated
@@ -214,9 +301,46 @@ def restore_layout(page):
                     (n, num, dy), (d, den, dy2) = sorted(
                         parts, key=lambda part: part[2]
                     )
-                    if dy < -7 and dy2 > 1 and den != "0":
+                    # Small bars can belong to a raised exponent. Require a unique base.
+                    if (
+                        bottom - top < 9
+                        and dy < -5
+                        and dy2 > 1
+                        and num.isdigit()
+                        and den.isdigit()
+                        and den != "0"
+                    ):
+                        bases = [
+                            u
+                            for row in lines
+                            for u in row
+                            if u.get("xMax")
+                            and re.fullmatch(
+                                r"[a-z]|[0-9]{1,3}|\)", (u.text or "").translate(GLYPHS)
+                            )
+                            and -0.8 < left - float(u.get("xMax")) < 2
+                            and 3 < float(u.get("yMin")) - top < 7
+                            and float(u.get("yMax")) - float(u.get("yMin")) > 9
+                        ]
+                        if (
+                            len(bases) == 1
+                            and bases[0] not in used
+                            and bases[0] not in replacements
+                        ):
+                            base = bases[0]
+                            replacements[base] = (
+                                base.text.translate(GLYPHS)
+                                + "^("
+                                + num
+                                + "/"
+                                + den
+                                + ")"
+                            )
+                            used.update([n, d, w])
+                    elif bottom - top >= 9 and dy < -7 and dy2 > 1 and den != "0":
                         replacements[w] = num + "/" + den
                         used.update([n, d])
+    compound_fractions(lines, used, replacements)
     # Tall brackets can be extracted as a separate line above the baseline.
     brackets = [
         w
@@ -308,7 +432,23 @@ def korean_page(page: ET.Element, *, evidence=None) -> str:
                 continue
             if (
                 last is not None
-                and tokens[-1].endswith(("x", "y", "a", "t", "n", "k", ")"))
+                and tokens[-1].endswith(
+                    (
+                        "x",
+                        "y",
+                        "a",
+                        "t",
+                        "n",
+                        "k",
+                        ")",
+                        "sin",
+                        "cos",
+                        "sec",
+                        "csc",
+                        "tan",
+                        "cot",
+                    )
+                )
                 and value.isdigit()
             ):
                 height = float(word.get("yMax")) - float(word.get("yMin"))

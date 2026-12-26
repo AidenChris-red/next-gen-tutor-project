@@ -7,7 +7,16 @@ from itertools import pairwise
 
 import sympy as s
 
-from . import advanced, differentiation, relations, stem
+from . import (
+    advanced,
+    constraints,
+    differentiation,
+    discrete,
+    modeling,
+    quantities,
+    relations,
+    stem,
+)
 from .advanced import parse, x
 
 
@@ -55,72 +64,77 @@ class Problem:
 # Entire input must be consumed. Named groups are source-aligned operands.
 POLY = r"[0-9x()+^\-]{1,55}"
 N = stem.NUMBER
-GRAMMAR = relations.GRAMMAR + [
-    (
-        "primitive",
-        rf"(?:다항)?함수f\(x\)(?:가|에대하여)f[′']\(x\)=(?P<derivative>{POLY})(?:이고,?|,)f\((?P<point>-?[0-9]{{1,4}})\)=(?P<initial>-?[0-9]{{1,5}})(?:일때|을만족시킬때|를만족시킬때|가성립할때),?(?P<goal>f\(-?[0-9]{{1,4}}\))의값을구하시오\.",
-        ("x",),
-        "real",
-        (),
-        (),
-    ),
-    (
-        "log",
-        r"(?P<goal>log)_\{(?P<base>[0-9]{1,4})\}(?P<first>[0-9]{1,6}(?:/[1-9][0-9]{0,5})?)(?P<sign>[+-])log_\{(?P<other>[0-9]{1,4})\}(?P<second>[0-9]{1,6}(?:/[1-9][0-9]{0,5})?)의값을구하시오\.",
-        (),
-        "base > 1, arguments > 0",
-        (),
-        (),
-    ),
-    (
-        "force",
-        rf"질량이(?P<mass>{N}kg)인물체의가속도가(?P<acceleration>{N}m/s²)일때,?(?P<goal>알짜힘)을구하시오\.",
-        ("m", "a", "F"),
-        "m>0",
-        ("constant mass", "inertial frame"),
-        ("kg", "m/s²", "N"),
-    ),
-    (
-        "voltage",
-        rf"저항이(?P<resistance>{N}Ω)인저항기에(?P<current>{N}A)의전류가흐를때,?(?P<goal>전압)을구하시오\.",
-        ("I", "R", "V"),
-        "R>=0",
-        ("ohmic resistor",),
-        ("A", "Ω", "V"),
-    ),
-    (
-        "coefficient",
-        rf"(?:다항식)?\((?P<base>{POLY})\)\^(?P<power>[1-9][0-9]?)의전개식에서(?P<goal>x(?:\^[1-9][0-9]?)?)의계수를구하시오\.",
-        ("x",),
-        "polynomial",
-        (),
-        (),
-    ),
-    (
-        "area",
-        rf"(?:두)?곡선y=(?P<first>{POLY})(?:과|와)(?P<kind>직선|곡선)?y=(?P<second>{POLY})(?:으)?로둘러싸인부분의(?P<goal>넓이)를구하시오\.",
-        ("x", "y"),
-        "real",
-        (),
-        (),
-    ),
-    (
-        "evaluate",
-        r"(?:다항)?함수f\(x\)=(?P<function>[0-9a-z()*+^-]{1,55})(?:일때,|에대하여)(?P<goal>f[′']?\(-?[0-9]{1,4}\))의값을구하시오\.",
-        ("x",),
-        "real",
-        (),
-        (),
-    ),
-    (
-        "roots",
-        rf"(?:방정식)?(?P<left>{POLY})=(?P<right>{POLY})(?:,|;)(?P<constraint>x(?:>=|<=|>|<)-?[0-9]{{1,4}})(?:,|;)(?P<goal>solveforx|x를구하시오)\.?",
-        ("x",),
-        "real",
-        (),
-        (),
-    ),
-]
+GRAMMAR = (
+    discrete.GRAMMAR
+    + modeling.GRAMMAR
+    + relations.GRAMMAR
+    + [
+        (
+            "primitive",
+            rf"(?:다항)?함수f\(x\)(?:가|에대하여)f[′']\(x\)=(?P<derivative>{POLY})(?:이고,?|,)f\((?P<point>-?[0-9]{{1,4}})\)=(?P<initial>-?[0-9]{{1,5}})(?:일때|을만족시킬때|를만족시킬때|가성립할때),?(?P<goal>f\(-?[0-9]{{1,4}}\))의값을구하시오\.",
+            ("x",),
+            "real",
+            (),
+            (),
+        ),
+        (
+            "log",
+            r"(?P<goal>log)_\{(?P<base>[0-9]{1,4})\}(?P<first>[0-9]{1,6}(?:/[1-9][0-9]{0,5})?)(?P<sign>[+-])log_\{(?P<other>[0-9]{1,4})\}(?P<second>[0-9]{1,6}(?:/[1-9][0-9]{0,5})?)의값을구하시오\.",
+            (),
+            "base > 1, arguments > 0",
+            (),
+            (),
+        ),
+        (
+            "force",
+            rf"질량이(?P<mass>{N}kg)인물체의가속도가(?P<acceleration>{N}m/s²)일때,?(?P<goal>알짜힘)을구하시오\.",
+            ("m", "a", "F"),
+            "m>0",
+            ("constant mass", "inertial frame"),
+            ("kg", "m/s²", "N"),
+        ),
+        (
+            "voltage",
+            rf"저항이(?P<resistance>{N}Ω)인저항기에(?P<current>{N}A)의전류가흐를때,?(?P<goal>전압)을구하시오\.",
+            ("I", "R", "V"),
+            "R>=0",
+            ("ohmic resistor",),
+            ("A", "Ω", "V"),
+        ),
+        (
+            "coefficient",
+            rf"(?:다항식)?\((?P<base>{POLY})\)\^(?P<power>[1-9][0-9]?)의전개식에서(?P<goal>x(?:\^[1-9][0-9]?)?)의계수를구하시오\.",
+            ("x",),
+            "polynomial",
+            (),
+            (),
+        ),
+        (
+            "area",
+            rf"(?:두)?곡선y=(?P<first>{POLY})(?:과|와)(?P<kind>직선|곡선)?y=(?P<second>{POLY})(?:으)?로둘러싸인부분의(?P<goal>넓이)를구하시오\.",
+            ("x", "y"),
+            "real",
+            (),
+            (),
+        ),
+        (
+            "evaluate",
+            r"(?:다항)?함수f\(x\)=(?P<function>[0-9a-z()*+^-]{1,55})(?:일때,|에대하여)(?P<goal>f[′']?\(-?[0-9]{1,4}\))의값을구하시오\.",
+            ("x",),
+            "real",
+            (),
+            (),
+        ),
+        (
+            "roots",
+            rf"(?:방정식)?(?P<left>{POLY})=(?P<right>{POLY})(?:,|;)(?P<constraint>x(?:>=|<=|>|<)-?[0-9]{{1,4}})(?:,|;)(?P<goal>solveforx|x를구하시오)\.?",
+            ("x",),
+            "real",
+            (),
+            (),
+        ),
+    ]
+)
 
 
 def linear_system(text, page, offset):
@@ -260,6 +274,12 @@ def structure(text, page=1, offset=0):
                     offset + positions[end - 1] + 1,
                 )
             )
+        if op == "vector_form":
+            variables = tuple(re.findall(r"vec\(([a-z])\)=", match["data"]))
+        if op == "log_power":
+            variables = (match["var"],)
+        if op == "progression":
+            variables = ("a_1", "d" if match["kind"] == "등차" else "r")
         if op == "voltage":
             facts[0], facts[1] = facts[1], facts[0]
         return Problem(
@@ -272,6 +292,42 @@ def structure(text, page=1, offset=0):
             domain,
             assumptions,
             units,
+            choices,
+            table,
+            visuals,
+            "",
+        )
+    physical = quantities.read(text, offset, Fact)
+    if physical:
+        facts, variables, assumptions, units = physical
+        return Problem(
+            page,
+            offset,
+            text,
+            "quantity",
+            facts,
+            variables,
+            "SI",
+            assumptions,
+            units,
+            (),
+            (),
+            visuals,
+            "",
+        )
+    model = constraints.read(text, offset, Fact)
+    if model:
+        facts, variables, domain = model
+        return Problem(
+            page,
+            offset,
+            text,
+            "constraints",
+            facts,
+            variables,
+            domain,
+            (),
+            (),
             choices,
             table,
             visuals,
@@ -290,6 +346,15 @@ def compute(problem, lang="ko"):
 
     f = {v.role: v.value for v in problem.facts}
     op = problem.operation
+    if op in ("partitions", "words"):
+        return discrete.solve(op, f, t)
+    if op == "quantity":
+        return quantities.solve(problem, t)
+    if op == "constraints":
+        return constraints.solve(problem, t)
+    if op in modeling.SOLVERS:
+        value, steps = modeling.SOLVERS[op](f, t)
+        return str(value), steps
     if any(op == row[0] for row in relations.GRAMMAR):
         return relations.solve(op, f, t)
     if op == "linear":

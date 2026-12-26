@@ -493,7 +493,9 @@ def english(page: str, lang: str):
         )
 
 
-NUMBERED = re.compile(r"(?m)^(?=[ \t]*(\d{1,2})\.\s*([^\[\]]{1,420})\[\s*\d\s*점\s*\])")
+NUMBERED = re.compile(
+    r"(?m)^(?=[ \t]*(\d{1,2})\.\s*((?:[^\[\]]|\[[0-9,()\s-]{1,70}\]){1,420})\[\s*\d\s*점\s*\])"
+)
 
 
 def analyze(selection: dict[int, str], lang: str = "ko"):
