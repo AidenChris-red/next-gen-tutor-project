@@ -11,6 +11,7 @@ GROUPS = {
     "dev": ("jun21", "sep20"),
     "reg": ("jun20", "sep19", "jun19"),
     "blind": ("sep18", "jun18", "sep17"),
+    "csat": ("csat17", "csat18", "csat19"),
 }
 FIELDS = (
     "paper",
