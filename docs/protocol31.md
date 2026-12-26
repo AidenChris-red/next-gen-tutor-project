@@ -1,0 +1,5 @@
+# 3.1 precommit
+
+Before engine changes, reserve KICE mock sittings dated 2017-09-07, 2017-06-02 and 2016-09-01 (board 1500236), both tracks, all 22–30 inclusive. Six papers, 54 short answers, no replacement. Previous 54 and 36 are regression/development only. Compare dbd8f7b with frozen 3.1 using default PDF reading. No hand corrections. Freeze predictions and input digests in Git before fetching official keys. Score one exact integer per label, multiple or missing responses held. Report totals, unique numbered stem coverage, structured operation coverage, attempts, correct, wrong, held over all, conditional precision among attempts, wrong among checked. Triage by first observable blocker. No keys or source text in Git.
+
+Reading quality separately on all nine checks.korean_reading controls using unchanged exact scoring. No audited expression ground truth on the KICE papers. Also report authored transformations separately, including rewording, numeric change, constraint change and contradictions. Review first-error detection separately on original written traces. Never pool these with official results.
