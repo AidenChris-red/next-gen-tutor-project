@@ -1,6 +1,6 @@
 PYTHON ?= python
 RUFF ?= ruff
-CHECK_PATHS := api ngt checks test_product.py test_review.py test_exam.py test_accuracy.py test_engine.py test_practical.py package_skill.py
+CHECK_PATHS := api ngt checks test_hosted.py test_product.py test_review.py test_exam.py test_accuracy.py test_engine.py test_practical.py package_skill.py
 
 .PHONY: check lint test verify-skill web
 

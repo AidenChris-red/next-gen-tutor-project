@@ -104,7 +104,12 @@ def render(lines, fmt, stats=(), *, role="", edited=False, sheet=None):
                         bottom.set(qn("w:" + key), value)
                     border.append(bottom)
                     para._p.get_or_add_pPr().append(border)
-                para.paragraph_format.keep_with_next = i < len(group) - 1
+                para.paragraph_format.keep_with_next = i < len(group) - 1 and (
+                    len(group) <= 8 or i == 0
+                )
+                if role == "teacher":
+                    para.paragraph_format.space_after = Pt(5)
+                    para.paragraph_format.line_spacing = 1.05
         if graph:
             doc.add_picture(BytesIO(graph), width=Inches(6))
             grid = doc.add_table(rows=0, cols=4)

@@ -5,3 +5,4 @@ sympy>=1.14,<2
 weasyprint>=68,<80
 Pillow>=11,<14
 jsonschema>=4.23,<5
+cryptography>=51,<52

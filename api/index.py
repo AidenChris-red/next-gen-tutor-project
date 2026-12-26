@@ -1,13 +1,20 @@
 """Private deployment entry. Every asset and operation requires authentication."""
 
 import base64
-import hashlib
-import hmac
 import os
 import re
 from urllib.parse import parse_qs, urlsplit
 
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
 from ngt.web import Handler
+
+# Only the public verification key is distributed. No signing key is retained.
+PREVIEW_HOST = "gyeol-v22-git-dev-tutor-31-aiden-86c5.vercel.app"
+PUBLIC_KEY = bytes.fromhex(
+    "a4e18ff08ae5dfd09dba33c5823a3772780c7377b1f8f6353f30fd3794701456"
+)
 
 
 class handler(Handler):
@@ -20,23 +27,24 @@ class handler(Handler):
         )
 
     def authenticate(self):
-        expected = os.environ.get("TUTOR_OWNER_SHA256", "")
-        if not re.fullmatch("[a-f0-9]{64}", expected):
-            self.reply(503, b'{"error":"Private setup required"}')
+        if (
+            self.headers.get("Host") != PREVIEW_HOST
+            or os.environ.get("VERCEL_ENV") != "preview"
+            or os.environ.get("VERCEL_GIT_COMMIT_REF") != "dev/tutor-3.1"
+        ):
+            self.reply(503, b'{"error":"Private branch preview only"}')
             return False
         auth = self.headers.get("Authorization", "")
         if auth.startswith("Basic ") and len(auth) < 500:
             try:
                 user, secret = base64.b64decode(auth[6:], validate=True).split(b":", 1)
-                if (
-                    user == b"owner"
-                    and len(secret) >= 24
-                    and hmac.compare_digest(
-                        hashlib.sha256(secret).hexdigest(), expected
+                if user == b"owner":
+                    signature = base64.b64decode(secret, altchars=b"-_", validate=True)
+                    Ed25519PublicKey.from_public_bytes(PUBLIC_KEY).verify(
+                        signature, PREVIEW_HOST.encode()
                     )
-                ):
                     return True
-            except ValueError:
+            except (ValueError, InvalidSignature):
                 pass
         self.send_response(401)
         self.send_header("WWW-Authenticate", 'Basic realm="Next Gen Tutor"')
