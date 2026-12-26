@@ -169,12 +169,59 @@ def metrics(rows, keys):
     return dict(stats)
 
 
+def csat_answers(path, track):
+    """Only score the uniquely labelled odd track, never assume page order."""
+    import subprocess
+
+    data = path.read_bytes()
+    if not data.startswith(b"%PDF-") or len(data) > 2**20:
+        raise ValueError("key file")
+    raw = subprocess.run(
+        ["pdftotext", "-layout", "-", "-"],
+        input=data,
+        capture_output=True,
+        check=True,
+        timeout=6,
+    ).stdout.decode()
+    title = f"({'가' if track == 'ga' else '나'}형)과목(홀수)형"
+    pages = [p for p in raw.split("\f") if title in "".join(p.split())]
+    if len(pages) != 1:
+        raise ValueError("ambiguous track")
+    table = {}
+    for line in pages[0].splitlines():
+        cols = line.split()
+        if len(cols) not in (9, 12) or not cols[0].isdigit():
+            continue
+        for col in range(6, len(cols), 3):
+            k, v, weight = cols[col : col + 3]
+            if k.isdigit() and 22 <= int(k) <= 30:
+                if k in table or not v.isdigit() or weight not in ("3", "4"):
+                    raise ValueError("ambiguous key")
+                table[k] = int(v)
+    if len(table) != 9:
+        raise ValueError("missing key")
+    return digest(path), table
+
+
 def score(directory, group, output):
     from checks.holdout import answers
 
     with output.open(encoding="utf8") as f:
         rows = list(csv.DictReader(f))
     validate(rows, group)
+    docs = Path(__file__).resolve().parents[1] / "docs"
+    pairs = {}
+    for file in ("reading-pairs.txt", "pairs31.txt", "csat31-pairs.txt"):
+        for line in (docs / file).read_text().splitlines():
+            name, paper, key = line.split()
+            pairs[name] = (paper, key)
+    with (docs / "key-manifest.csv").open() as manifest:
+        for row in csv.DictReader(manifest):
+            if row["group"] == "second":
+                pairs[row["file"].removesuffix("key.pdf")] = (
+                    row["paper_sha256"],
+                    row["key_sha256"],
+                )
     keys = {}
     seen = set()
     for name in names(group):
@@ -182,7 +229,14 @@ def score(directory, group, output):
         if sha in seen or any(r["digest"] != sha for r in rows if r["paper"] == name):
             raise ValueError("paper mismatch")
         seen.add(sha)
-        key_sha, keys[name] = answers(directory / (name + "key.pdf"))
+        if group == "csat":
+            key_sha, keys[name] = csat_answers(
+                directory / (name[:-2] + "key.pdf"), name[-2:]
+            )
+        else:
+            key_sha, keys[name] = answers(directory / (name + "key.pdf"))
+        if pairs.get(name) != (sha, key_sha):
+            raise ValueError("unregistered paper or key")
         print(name, sha, key_sha)
     print(metrics(rows, keys))
 
