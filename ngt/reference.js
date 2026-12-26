@@ -77,7 +77,7 @@ export function installReader(getSource, post) {
       pages.add(new Option(n+"쪽"+(doc.warnings.includes(n) ? " ⚠" : ""),String(n)));
     }
     if (doc.selection.has(doc.active)) pages.value = String(doc.active);
-    const pdf = doc.name.toLowerCase().endsWith(".pdf");
+    const pdf = document.documentElement.dataset.hosted!=="vercel" && doc.name.toLowerCase().endsWith(".pdf");
     el("ref-image").hidden = !pdf;
     reader.showModal();
     show(pdf);
@@ -87,6 +87,48 @@ export function installReader(getSource, post) {
   el("ref-text").onclick = () => show(false);
   reader.onclose = release;
   const output = el("calculation");
+  if (!document.documentElement.dataset.hosted) {
+    el("photo-area").hidden=false;
+    const photo=el("photo"), status=el("photo-status"), review=el("photo-review");
+    const clearPhoto=()=>{
+      review.hidden=true;
+      status.textContent="";
+      el("draft").value="";
+      photo.value="";
+    };
+    el("calculate").addEventListener("reset",clearPhoto);
+    photo.onchange=async ()=>{
+      review.hidden=true;
+      const file=photo.files[0];
+      if (!file) return clearPhoto();
+      if(file.size>5*1024*1024) { status.textContent="5 MB 이내로 잘라 주세요."; return; }
+      status.textContent="로컬에서 판독 중…";
+      try {
+        const data=await new Promise((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onload=()=>resolve(reader.result.split(",")[1]);
+          reader.onerror=()=>reject(new Error("사진을 열 수 없습니다."));
+          reader.readAsDataURL(file);
+        });
+        if(photo.files[0]!==file) return;
+        const {lines}=await post("/steps-photo",{data});
+        if(photo.files[0]!==file) return;
+        const weak=lines.flatMap((r,i)=>r.weak?[i+1]:[]);
+        status.textContent=lines.length ? "채점 전 모든 줄을 확인하세요. "+(weak.length?"판독 주의 행 "+weak.join(", "):"") : "판독 불가 · 직접 입력하세요.";
+        el("draft").value=lines.map(r=>r.text).join("\n");
+        review.hidden=!lines.length;
+      } catch(error) { if(photo.files[0]===file) status.textContent=error.message; }
+    };
+    el("adopt").onclick=()=>{
+      const steps=el("steps");
+      const combined=[steps.value.trim(),el("draft").value.trim()].filter(Boolean).join("\n");
+      if(combined.length>1452 || combined.split("\n").length>12) { status.textContent="풀이를 12줄 이내로 줄이세요.";return; }
+      steps.value=combined;
+      clearPhoto();
+      steps.dispatchEvent(new Event("input",{bubbles:true}));
+      steps.focus();
+    };
+  }
   el("calculate").oninput = () => {
     calcVersion++;
     output.textContent = "";
@@ -99,7 +141,7 @@ export function installReader(getSource, post) {
       const data = await post("/calculate", {
         steps:el("steps").value, retry:el("revision").value, problem: el("expression").value.trim(), answer:el("attempt").value.trim(),
         lang:el("lang").value, level:el("level").value,
-        hint:event.submitter?.value || "no"
+        points:el("points").value, partial:el("partial").value, hint:event.submitter?.value || "yes"
       });
       if (current === calcVersion) output.textContent = data.steps;
     } catch (error) {

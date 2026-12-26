@@ -124,9 +124,17 @@
         <form id="calculate">
           <label>일차·이차방정식 또는 SI 계산<input id="expression" placeholder="예) x² − 9 = 0" required maxlength="150"></label>
           <label>내 답 (선택)<input id="attempt" placeholder="예) -3, 3" maxlength="200"></label>
+          <div id="photo-area" hidden>
+            <label>풀이 사진 판독 · 수식 한 열, 5 MB 이내<input id="photo" type="file" accept="image/png,image/jpeg"></label>
+            <small id="photo-status" role="status"></small>
+            <div id="photo-review" hidden>
+              <label>사진과 대조하고 수정하세요<textarea id="draft" rows="4" maxlength="1452"></textarea></label>
+              <button type="button" id="adopt">대조 완료 · 아래 풀이에 추가</button>
+            </div>
+          </div>
           <label>풀이 단계 (선택)<textarea id="steps" rows="3" maxlength="1452" placeholder="예) 2x=8 | +3"></textarea></label>
           <small>한 줄에 한 단계씩 쓰세요. 경우를 나눌 때는 마지막 줄에 x=2 또는 x=-2처럼 쓰세요. 점수는 참고용입니다.</small>
-          <details><summary>재풀이 비교</summary><label>수정한 풀이<textarea id="revision" rows="3" maxlength="1452"></textarea></label></details>
+          <details><summary>재풀이 비교</summary><label>총점<input id="points" type="number" value="2" min="1" max="100" required></label><label>과정 점수 (총점 미만)<input id="partial" type="number" value="1" min="0" max="99" required></label><label>수정한 풀이<textarea id="revision" rows="3" maxlength="1452"></textarea></label></details>
           <div class="actions"><button class="hint" type="submit" value="yes">힌트</button><button type="submit" class="primary" value="no">풀이 확인</button></div>
         </form>
         <details><summary>지원 입력 예</summary>

@@ -1,0 +1,14 @@
+.git
+.venv
+.env*
+**/__pycache__
+docs
+out
+checks
+skill
+test*.py
+*.zip
+examples/**/*.pdf
+examples/**/*.docx
+examples/*.pdf
+typeset

@@ -209,3 +209,6 @@ __marimo__/
 # Local exports and reproducible MathJax build
 typeset/node_modules/
 out/
+
+.vercel/
+.env.*

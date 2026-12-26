@@ -77,7 +77,13 @@ def calculate(req):
 
             return {
                 "steps": diagnose(
-                    req["problem"], req["steps"], req["lang"], req.get("retry", "")
+                    req["problem"],
+                    req["steps"],
+                    req["lang"],
+                    req.get("retry", ""),
+                    hint=req.get("hint", "yes") == "yes",
+                    points=int(req.get("points", "2")),
+                    partial=int(req.get("partial", "1")),
                 )
             }
         explanation = solve(
@@ -198,6 +204,12 @@ def documents(docs, fmt, edited=False):
 
 
 class Handler(BaseHTTPRequestHandler):
+    profile = "local"
+    scheme = "http"
+
+    def origin(self):
+        return self.scheme + "://" + self.headers["Host"]
+
     timeout = 20
 
     def log_message(self, *args):
@@ -223,7 +235,21 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed() or self.path not in ASSETS:
             return self.reply(404, b"{}")
         filename, mime = ASSETS[self.path]
-        self.reply(200, (Path(__file__).parent / filename).read_bytes(), mime)
+        data = (Path(__file__).parent / filename).read_bytes()
+        if self.path == "/" and self.profile != "local":
+            data = (
+                data.decode()
+                .replace(
+                    '<html lang="ko">', f'<html lang="ko" data-hosted="{self.profile}">'
+                )
+                .replace("로컬 학습", "개인 서버 학습")
+                .replace(
+                    "답안과 필기는 이 탭에서만 유지됩니다.",
+                    "검산 입력과 교재는 개인 서버에서 처리됩니다. 개인 정보와 제3자 교재는 로컬판만 사용하세요.",
+                )
+                .encode()
+            )
+        self.reply(200, data, mime)
 
     def do_POST(self):
         handlers = {
@@ -233,16 +259,22 @@ class Handler(BaseHTTPRequestHandler):
             "/page": render_page,
             "/revise": revise,
         }
+        if self.profile == "local" and self.path == "/steps-photo":
+            from .photo import transcribe
+
+            handlers[self.path] = transcribe
         if (
             not self.allowed()
             or self.path not in handlers
-            or self.headers.get("Origin") != "http://" + self.headers["Host"]
+            or self.headers.get("Origin") != self.origin()
             or self.headers.get("Content-Type") != "application/json"
         ):
             return self.reply(403, b"{}")
         try:
             size = int(self.headers.get("Content-Length", "0"))
             limit = 32768 if self.path in ("/check", "/calculate") else 23 * 1024 * 1024
+            if self.profile == "vercel":
+                limit = min(limit, 4000000)
             if not 0 < size <= limit:
                 raise ValueError("16 MiB max")
             data = json.loads(self.rfile.read(size))
@@ -250,10 +282,14 @@ class Handler(BaseHTTPRequestHandler):
                 isinstance(v, str) for v in data.values()
             ):
                 raise ValueError("JSON")
-            self.reply(
-                200,
-                json.dumps(handlers[self.path](data)).encode(),
-            )
+            if self.profile == "vercel" and "format" in data and data["format"] != "md":
+                raise InputError("Use local export for PDF or Word")
+            response = json.dumps(
+                handlers[self.path](data), ensure_ascii=False
+            ).encode()
+            if self.profile == "vercel" and len(response) > 4000000:
+                raise InputError("쪽 범위를 줄여 주세요.")
+            self.reply(200, response)
         except InputError as error:
             self.reply(400, json.dumps({"error": str(error)}).encode())
         except (ValueError, KeyError, TypeError, RecursionError, OverflowError):

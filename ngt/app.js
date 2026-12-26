@@ -3,6 +3,13 @@ import {icon} from "./icons.js";
 import {clearNotes, showNote} from "./pad.js";
 
 const el = id => document.getElementById(id);
+const hosted = document.documentElement.dataset.hosted;
+if (hosted === "vercel") {
+  el("format").value = "md";
+  for (const option of el("format").options) option.disabled = option.value !== "md";
+  el("drop").querySelector("small").textContent = "본인 자료만 · 2 MiB · PDF 인쇄는 브라우저";
+  el("ref-image").hidden = true;
+}
 const result = el("result");
 const mobile = matchMedia("(max-width:790px)");
 const urls = [];
@@ -135,7 +142,11 @@ function preview() {
   if (mobile.matches) configure(false);
 }
 
-async function inspect(file, auto=false) {
+async function inspect(file, auto=false, builtIn=false) {
+  if (hosted && file && !builtIn) {
+    if (hosted==="vercel" && file.size>2097152) return report(new Error("개인 서버에서는 최대 2 MiB입니다."));
+    if (!confirm("교재 전체와 파일명이 개인 서버로 전송됩니다. 본인이 만든 자료만 허용합니다. 문제집·답지·개인 자료는 로컬판에서 사용하세요. 계속할까요?")) return;
+  }
   reset();
   clearNotes();
   resetReader();
@@ -489,7 +500,7 @@ el("math-sample").onclick = async () => {
     if (!response.ok) throw new Error("수학 예제 파일을 확인하세요.");
     el("mode").value="sheet";
     options();
-    await inspect(new File([await response.blob()],"미적분과 선형대수.txt"));
+    await inspect(new File([await response.blob()],"미적분과 선형대수.txt"),false,true);
     if (source) {
       const token=revision;
       const key=await fetch("/math-key");

@@ -128,7 +128,7 @@ class Report:
     notes: list[str]
 
 
-def assess(problem, steps, lang="ko"):
+def assess(problem, steps, lang="ko", *, hint=False):
     def t(ko, en):
         return ko if lang == "ko" else en
 
@@ -243,8 +243,20 @@ def assess(problem, steps, lang="ko"):
                     + note
                 )
             else:
-                note = t("후속 불일치 · ", "Later mismatch · ") + note
-            notes.append(prefix + note + f" {prev.roots} → {actual}")
+                if actual == original.roots and valid_reason:
+                    note = t(
+                        "원래 해로 복귀 · 직전 오류를 고친 근거를 적으세요.",
+                        "Original roots restored. Explain the correction.",
+                    )
+                else:
+                    note = (
+                        t(
+                            "후속 불일치 · 직전 줄에서도 성립하지 않음 · ",
+                            "Later mismatch · invalid even from preceding step · ",
+                        )
+                        + note
+                    )
+            notes.append(prefix + note + ("" if hint else f" {prev.roots} → {actual}"))
         elif not complete and (
             prev.poly.is_zero or prev.poly.monic() != cur.poly.monic() or not actual
         ):
@@ -328,24 +340,27 @@ def assess(problem, steps, lang="ko"):
     return Report(int(progress), None, "partial", notes)
 
 
-def diagnose(problem, steps, lang, retry=""):
+def diagnose(problem, steps, lang, retry="", *, hint=False, points=2, partial=1):
+    if not 0 <= partial < points <= 100:
+        raise ValueError("0 ≤ partial < points ≤ 100")
+    weights = (0, partial, points)
     ko = lang == "ko"
 
     def show(report):
-        score = "—" if report.score is None else f"{report.score}/2"
+        score = "—" if report.score is None else f"{weights[report.score]}/{points}"
         return "\n".join(
             [*report.notes, ("참고 점수 " if ko else "Provisional score ") + score]
         )
 
-    before = assess(problem, steps, lang)
+    before = assess(problem, steps, lang, hint=hint)
     output = show(before)
     if retry.strip():
-        after = assess(problem, retry, lang)
+        after = assess(problem, retry, lang, hint=hint)
         output += ("\n\n재풀이\n" if ko else "\n\nRetry\n") + show(after)
         if None not in (before.score, after.score):
             output += (
                 "\n변화 " if ko else "\nChange "
-            ) + f"{after.score - before.score:+d}"
+            ) + f"{weights[after.score] - weights[before.score]:+d}"
         if before.first and before.category == after.category:
             output += (
                 " · " + ("반복 오류 " if ko else "Repeated issue ") + after.category
@@ -361,6 +376,9 @@ if __name__ == "__main__":
     parser.add_argument("steps")
     parser.add_argument("--lang", choices=["ko", "en"], default="ko")
     parser.add_argument("--retry", default="")
+    parser.add_argument("--hint", action="store_true")
+    parser.add_argument("--points", type=int, default=2)
+    parser.add_argument("--partial", type=int, default=1)
     try:
         print(diagnose(**vars(parser.parse_args())))
     except ValueError as exc:
