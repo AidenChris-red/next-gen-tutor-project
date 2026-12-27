@@ -1,8 +1,14 @@
-# Next Gen Tutor 3.0
+# Next Gen Tutor 3.1
+
+[Feedback PDF](examples/coach31/feedback.pdf) · [Editable Word](examples/coach31/feedback.docx) · [Solutions](examples/typography/teacher.pdf) · [Mobile](docs/answer-375.png)
+
+**3.1 personal evaluation build** · Open the math sample, expand the teacher key and tap long expressions to zoom. In the source reader, enter one equation per line and try a hint first. Set total and method credit under retry. Only the local edition accepts a photo for transcription and explicit review.
+
+The reserved CSAT set yielded 10 correct and 44 holds out of 54. Review the limitations in TEST_REPORT.md. The Vercel branch preview relies on Vercel sign-in. Only use self-authored material there. Files are sent in full to the server. Use Markdown and browser print on Vercel and run locally for PDF, DOCX and OCR.
 
 [한국어](README.md) · [Design](ARCHITECTURE.md) · [Test report](TEST_REPORT.md) · [Agensi candidate](AGENSI.md)
 
-## 3.0 local evaluation build
+## 3.1 local evaluation build
 
 [Screen comparison](docs/design.html) · [Desktop](docs/math-1280.png) · [Mobile](docs/math-375.png) · [Simulated pen](docs/tablet3.png) · [Retry feedback](docs/feedback.png)
 

@@ -255,7 +255,7 @@ body.focus main { display:block }
 .preview .exercise:has(#scratch) .write-here { visibility:hidden }
 .preview #scratch { font-family:system-ui,sans-serif; line-height:1.55; margin-block:22px }
 .equation { display:inline-block; vertical-align:middle; max-width:100%; overflow-x:auto; overflow-y:hidden; padding:5px 3px; scrollbar-width:thin }
-.equation img { display:block; height:auto; max-width:none }
+.equation img { display:block; height:auto; max-width:100% }
 .equation.display-math { display:block; padding-left:1.2em; margin:6px auto 14px }
 .error { color:#973c24 }
 @media(max-width:600px) {
@@ -313,3 +313,10 @@ body.focus main { display:block }
   :is(.teacher,.solutions) .preview { font-size:16px }
   #calculation .stage .equation { margin-inline:.25em; max-width:calc(100% - 1em) }
 }
+
+.equation[role=button] { cursor:zoom-in }
+.formula-viewer { max-width:94vw; padding:16px; background:#fffdf6 }
+.formula-viewer button { margin:0 0 14px auto; color:var(--green) }
+.formula-pan { display:block; overflow:auto; max-width:84vw; max-height:70vh; padding-block:12px }
+.formula-pan img { display:block; max-width:none; margin:auto }
+@media print { .formula-viewer { display:none!important } }

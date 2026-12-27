@@ -1,5 +1,13 @@
 # Architecture
 
+## 3.1 evaluation and hosting
+
+PDF extraction → numbered stems → problem.structure → typed facts and target → candidate generation → problem.compute → checked normalized answer or hold. constraints.py matches bounded clauses, canonicalizes relations, branches on absolute values and substitutes candidates under domain restrictions. modeling.py, discrete.py, curves.py and quantities.py handle supported models. Parsing still uses bounded grammars. Missing context, diagrams and unrecognized relations require human review. checks.practical separates input-only prediction from answer-key access.
+
+diagnosis.py checks equation transitions and declared operations. photo.py returns a draft and boxes only on loopback. typesetting.py preserves raw fallback and limits TeX, notation.js displays isolated SVG and render.py generates A4 and native OMML. The browser renders Markdown previews with the bundled MathJax engine.
+
+Keep Vercel Deployment Protection enabled. api/index.py restricts the preview hostname, branch and environment and depends on the platform gateway for identity. Host checks alone cannot authenticate users. There is no separate Tutor password. Verify membership and sharing links in Vercel before using private content. The Cloud owner preview is separate. Never deploy ngt.hosted on a public interface without its authenticated portal.
+
 ## Local path
 
 The dependency-free tutor.py remains isolated. python -m ngt dispatches to the following modules.

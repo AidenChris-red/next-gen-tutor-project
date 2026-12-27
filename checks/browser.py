@@ -3,7 +3,7 @@
 import os
 import sys
 from contextlib import contextmanager
-from http.server import HTTPServer
+from http.server import ThreadingHTTPServer
 from io import BytesIO
 from threading import Thread
 
@@ -110,6 +110,20 @@ def math_sheet(page, width):
     page.evaluate("window.scrollTo(0,0)")
     if os.environ.get("CAPTURE_FEEDBACK") == "1":
         page.screenshot(path=f"docs/math-{width}.png", full_page=True)
+    teacher = page.locator(".teacher summary")
+    teacher.click()
+    expect(page.locator(".teacher .equation img")).to_have_count(6)
+    assert page.locator(".teacher .equation").evaluate_all(
+        "items => items.every(el => el.clientWidth>0 && el.scrollWidth<=el.clientWidth+1)"
+    )
+    first = page.locator(".teacher .equation img").first
+    first.click()
+    enlarged = page.locator(".formula-viewer img")
+    expect(enlarged).to_be_visible()
+    assert enlarged.bounding_box()["width"] > first.bounding_box()["width"]
+    page.keyboard.press("Escape")
+    expect(enlarged).to_have_count(0)
+    teacher.click()
     page.locator(".turn-page button").last.click()
     expect(page.locator(".student .exercise:visible")).to_have_count(2)
     page.locator(".turn-page button").first.click()
@@ -241,7 +255,7 @@ def desk():
 
     from ngt.web import Handler
 
-    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:

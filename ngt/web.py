@@ -5,7 +5,7 @@ import json
 import subprocess
 import sys
 from dataclasses import asdict
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import deck, lesson, material, study
@@ -315,6 +315,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve():
-    with HTTPServer(("127.0.0.1", 8765), Handler) as http:
+    with ThreadingHTTPServer(("127.0.0.1", 8765), Handler) as http:
         print("http://127.0.0.1:8765")
         http.serve_forever()

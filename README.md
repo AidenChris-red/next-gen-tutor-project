@@ -1,8 +1,14 @@
-# Next Gen Tutor 3.0
+# Next Gen Tutor 3.1
+
+[첨삭 예제 PDF](examples/coach31/feedback.pdf) · [편집용 Word](examples/coach31/feedback.docx) · [미적분 해설지](examples/typography/teacher.pdf) · [모바일 해설 화면](docs/answer-375.png)
+
+**3.1 개인 검토판** · 수학 예제에서 교사용 해설을 열고 긴 수식을 누르면 확대됩니다. 교재 대조에서 풀이를 한 줄씩 입력하고 힌트로 먼저 확인하세요. 재풀이 비교에서 총점과 과정 점수를 조절합니다. 로컬판에서만 풀이 사진을 판독하고 대조한 줄을 추가할 수 있습니다. 아래 설치 및 실행 절차는 로컬판 기준입니다.
+
+새 수능 54문항에서 10개 정답, 44개 보류입니다. [검증 보고서](TEST_REPORT.md)를 먼저 확인하세요. Vercel 미리보기는 플랫폼 로그인이 필요하며 개인이 만든 자료만 사용하세요. 서버에 파일 전체가 전송됩니다. Vercel은 Markdown 저장과 브라우저 인쇄를 지원합니다. PDF·Word 내보내기와 OCR은 로컬판을 이용하세요.
 
 [English](README.en.md) · [구조](ARCHITECTURE.md) · [검증](TEST_REPORT.md) · [개발 현황](DEVELOPMENT_PLAN.md) · [Agensi](AGENSI.md)
 
-## 3.0 로컬 검토판
+## 3.1 로컬 검토판
 
 [이전 화면과 비교](docs/design.html) · [노트북](docs/math-1280.png) · [모바일](docs/math-375.png) · [태블릿 모의 필기](docs/tablet3.png) · [재풀이 비교](docs/feedback.png)
 

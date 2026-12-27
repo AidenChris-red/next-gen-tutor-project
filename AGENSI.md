@@ -1,4 +1,8 @@
-# Next Gen Tutor 3.0 on Agensi
+# Next Gen Tutor 3.1 on Agensi
+
+## 3.1 candidate status
+
+The small next-gen-tutor.zip is separate from the repository archive and the Vercel app. Local extraction and the standalone equation script were checked, including a sign error, --hint and teacher-defined points. The archive does not provide the web interface, browser typography, photo OCR or the Korean exam solver. No buyer-agent session, live tool discovery or paid integration has been verified. Do not publish until buyer-side testing and independent accuracy review are complete.
 
 ## Listing draft
 
